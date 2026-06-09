@@ -1,0 +1,382 @@
+12. **What is the role of `ClassLoader` in Java?** Explain the delegation hierarchy.
+
+## 📚 **The Role of ClassLoader in Java**
+
+**ClassLoader** is a fundamental component of the Java Runtime Environment (JRE) responsible for **dynamically
+loading Java classes into the JVM** at runtime. It finds and loads class files (.class) from various sources like
+file system, network, or JAR files.
+
+---
+
+## 🎯 **Primary Responsibilities**
+
+| Responsibility | Description |
+
+| **Loading** | Locates and reads the binary representation of a class |
+| **Linking** | Verifies, prepares, and resolves class dependencies |
+| **Caching** | Maintains loaded classes to avoid reloading |
+| **Namespace Management** | Creates unique namespaces for different class loaders |
+
+---
+
+## 🏗️ **ClassLoader Hierarchy (Delegation Model)**
+
+                    ┌─────────────────────┐
+                    │   Bootstrap Class   │  ← JVM internal (C++)
+                    │      Loader         │    loads core Java classes (java.lang.*)
+                    │  (Not Java object)   │    from rt.jar, lib/classes
+                    └──────────┬──────────┘
+                               │
+                    ┌──────────▼──────────┐
+                    │   Extension /       │  ← Platform ClassLoader
+                    │   Platform Class    │    loads from jre/lib/ext
+                    │      Loader         │    or lib/ext
+                    └──────────┬──────────┘
+                               │
+                    ┌──────────▼──────────┐
+                    │   Application       │  ← System ClassLoader
+                    │   Class Loader      │    loads classpath (CLASSPATH)
+                    │                     │    applications' classes
+                    └──────────┬──────────┘
+                               │
+                    ┌──────────▼──────────┐
+                    │   Custom Class      │  ← User-defined
+                    │      Loader         │    loads from custom locations
+                    └─────────────────────┘
+
+---
+
+## 🔄 **How Delegation Works**
+
+### **The Delegation Algorithm**
+
+// Simplified internal logic of ClassLoader
+protected Class<?> loadClass(String name, boolean resolve)
+    throws ClassNotFoundException {
+
+    // 1. Check if already loaded
+    Class<?> c = findLoadedClass(name);
+
+    if (c == null) {
+        try {
+            // 2. Delegate to parent FIRST (if parent exists)
+            if (parent != null) {
+                c = parent.loadClass(name, false);
+            } else {
+                // 3. Bootstrap loader (JVM native)
+                c = findBootstrapClassOrNull(name);
+            }
+        } catch (ClassNotFoundException e) {
+            // Parent couldn't load it
+        }
+
+        if (c == null) {
+            // 4. Load from current class loader
+            c = findClass(name);
+        }
+    }
+
+    if (resolve) {
+        resolveClass(c);
+    }
+    return c;
+}
+
+### **Live Example**
+
+public class ClassLoaderDelegation {
+    public static void main(String[] args) {
+        // String class - loaded by Bootstrap ClassLoader
+        ClassLoader stringLoader = String.class.getClassLoader();
+        System.out.println("String ClassLoader: " + stringLoader); // null (Bootstrap)
+
+        // Our own class - loaded by Application ClassLoader
+        ClassLoader appLoader = ClassLoaderDelegation.class.getClassLoader();
+        System.out.println("Our Class ClassLoader: " + appLoader);
+        // Output: jdk.internal.loader.ClassLoaders$AppClassLoader
+
+        // Parent of Application ClassLoader
+        System.out.println("Parent: " + appLoader.getParent());
+        // Output: jdk.internal.loader.ClassLoaders$PlatformClassLoader
+
+        // Grandparent (null = Bootstrap)
+        System.out.println("Grandparent: " + appLoader.getParent().getParent());
+        // Output: null
+    }
+}
+
+---
+
+## 💻 **Why Delegation? (Security & Integrity)**
+
+### **1. Prevents Loading Malicious System Classes**
+
+// ❌ Malicious attempt - Would fail due to delegation
+public class String {
+    // Tries to replace java.lang.String
+    public void dangerousMethod() {
+        System.exit(0); // Malicious code
+    }
+}
+
+// How delegation prevents this:
+// 1. Custom class loader asks parent (AppClassLoader)
+// 2. AppClassLoader asks PlatformClassLoader
+// 3. PlatformClassLoader asks BootstrapClassLoader
+// 4. Bootstrap finds java.lang.String from core libraries
+// 5. Returns the REAL String, not the malicious one
+// 6. Custom loader never gets chance to define the class
+
+### **2. Ensures Uniqueness**
+
+public class DelegationUniqueness {
+    public static void main(String[] args) {
+        // Same class loaded twice? NO - returns cached instance
+        Class<?> clazz1 = Class.forName("com.example.User");
+        Class<?> clazz2 = Class.forName("com.example.User");
+
+        System.out.println(clazz1 == clazz2); // true - same instance
+
+        // Different class loaders create different namespaces
+        CustomClassLoader loader1 = new CustomClassLoader();
+        CustomClassLoader loader2 = new CustomClassLoader();
+
+        Class<?> user1 = loader1.loadClass("com.example.User");
+        Class<?> user2 = loader2.loadClass("com.example.User");
+
+        System.out.println(user1 == user2); // false - different namespaces
+        System.out.println(user1.getClassLoader()); // loader1
+        System.out.println(user2.getClassLoader()); // loader2
+    }
+}
+
+---
+
+## 🔧 **Practical Example: Custom ClassLoader**
+
+import java.io.*;
+import java.nio.file.*;
+
+public class CustomClassLoader extends ClassLoader {
+    private final String classPath;
+
+    public CustomClassLoader(String classPath, ClassLoader parent) {
+        super(parent);
+        this.classPath = classPath;
+    }
+
+    @Override
+    protected Class<?> findClass(String name) throws ClassNotFoundException {
+        try {
+            // Convert class name to file path
+            String filePath = classPath + "/" +
+                             name.replace('.', '/') + ".class";
+
+            // Read bytecode from file
+            byte[] classData = Files.readAllBytes(Paths.get(filePath));
+
+            // Define the class (links it to this loader)
+            return defineClass(name, classData, 0, classData.length);
+
+        } catch (IOException e) {
+            throw new ClassNotFoundException("Could not load class: " + name, e);
+        }
+    }
+
+    // Usage example
+    public static void main(String[] args) throws Exception {
+        // Create custom loader
+        CustomClassLoader loader = new CustomClassLoader("/path/to/classes",
+                                        ClassLoader.getSystemClassLoader());
+
+        // Load class from custom location
+        Class<?> clazz = loader.loadClass("com.example.DynamicClass");
+        Object instance = clazz.getDeclaredConstructor().newInstance();
+
+        System.out.println("Loaded by: " + clazz.getClassLoader());
+        System.out.println("Parent: " + clazz.getClassLoader().getParent());
+    }
+}
+
+---
+
+## 🌐 **Real-World Use Cases**
+
+### **1. Plugin Architecture (IDE Plugins, Game Mods)**
+
+public class PluginManager {
+    private final Map<String, Plugin> plugins = new ConcurrentHashMap<>();
+
+    public void loadPlugin(String pluginJar, String pluginClass) throws Exception {
+        // Each plugin gets its own class loader
+        URL[] urls = { new URL("file:" + pluginJar) };
+        URLClassLoader pluginLoader = new URLClassLoader(urls,
+                                       getClass().getClassLoader());
+
+        // Load plugin class
+        Class<?> clazz = pluginLoader.loadClass(pluginClass);
+        Plugin plugin = (Plugin) clazz.getDeclaredConstructor().newInstance();
+
+        // Store with custom loader - enables hot reloading
+        plugins.put(pluginJar, plugin);
+    }
+
+    public void reloadPlugin(String pluginJar) throws Exception {
+        // Old loader and its classes become eligible for GC
+        plugins.remove(pluginJar);
+        loadPlugin(pluginJar, findPluginClass(pluginJar));
+    }
+}
+
+### **2. Web Application Servers (Tomcat, Jetty)**
+
+// Tomcat's WebappClassLoader - simplified concept
+public class WebappClassLoader extends ClassLoader {
+    // Each web app has its own class loader
+    // Prevents class conflicts between different apps
+
+    @Override
+    public Class<?> loadClass(String name) throws ClassNotFoundException {
+        // 1. Check local cache
+        // 2. Delegate to parent (system loader) for Java EE APIs
+        // 3. Load from WEB-INF/classes and WEB-INF/lib
+        // 4. If not found, delegate to common loader
+
+        // Allows multiple apps to use different versions of same library!
+    }
+}
+
+### **3. Hot Deployment / Code Reloading**
+
+public class HotReloader {
+    private volatile ClassLoader currentLoader;
+
+    public void reload(File classFile) throws Exception {
+        // Create new loader (doesn't have old class references)
+        ClassLoader newLoader = new CustomClassLoader(classFile.getParent(),
+                                   getClass().getClassLoader());
+
+        // Load fresh version of class
+        String className = getClassName(classFile);
+        Class<?> newClass = newLoader.loadClass(className);
+
+        // Replace old instance
+        currentLoader = newLoader;
+
+        // Old loader becomes unreachable → GC collects old classes
+        System.out.println("Reloaded: " + className);
+    }
+}
+
+---
+
+## ⚠️ **Common Pitfalls & Solutions**
+
+### **1. ClassCastException Across Loaders**
+
+// ❌ PROBLEM: Classes from different loaders are incompatible
+ClassLoader loader1 = new CustomClassLoader("/path1");
+ClassLoader loader2 = new CustomClassLoader("/path2");
+
+Class<?> userClass1 = loader1.loadClass("com.example.User");
+Class<?> userClass2 = loader2.loadClass("com.example.User");
+
+Object user1 = userClass1.newInstance();
+Object user2 = userClass2.newInstance();
+
+// Even though same class name, they're different types!
+// user1 instanceof com.example.User  // true
+// user2 instanceof com.example.User  // true
+// But casting fails:
+User u = (User) user2; // ClassCastException! Different class loaders!
+
+// ✅ SOLUTION: Use parent delegation or interface common class loader
+
+### **2. Memory Leaks (Especially in Web Apps)**
+
+// Memory leak scenario:
+// 1. Web app deploys with custom class loader
+// 2. App stores a reference to a loaded class in a static field of a system class
+// 3. System class holds reference to custom loader's class
+// 4. When app undeploys, custom loader still referenced
+// 5. MEMORY LEAK - classes never GC'd!
+
+// Prevention: Avoid storing application classes in static fields of system classes
+// Use WeakHashMap or cleanup properly on undeploy
+
+### **3. Thread Context ClassLoader**
+
+// Problem: Some frameworks need to load resources from the "wrong" class loader
+// Solution: Thread context class loader
+
+public class FrameworkExample {
+    public void loadResource() {
+        // Save current context
+        ClassLoader original = Thread.currentThread().getContextClassLoader();
+
+        try {
+            // Set to application loader for resource loading
+            Thread.currentThread().setContextClassLoader(
+                getClass().getClassLoader());
+
+            // Load resource that needs application context
+            loadApplicationResource();
+
+        } finally {
+            // Restore original
+            Thread.currentThread().setContextClassLoader(original);
+        }
+    }
+}
+
+---
+
+## 📊 **Java 9+ Module System Changes**
+
+// Java 9 introduced modules, changing class loader hierarchy
+public class Java9ClassLoaders {
+    public static void main(String[] args) {
+        // Bootstrap loader - still there (null)
+        System.out.println(Object.class.getClassLoader()); // null
+
+        // Platform ClassLoader (replaces Extension)
+        System.out.println(ClassLoader.getPlatformClassLoader());
+
+        // System/Application ClassLoader
+        System.out.println(ClassLoader.getSystemClassLoader());
+
+        // New: Builtin class loaders for modules
+        Module module = Java9ClassLoaders.class.getModule();
+        System.out.println(module.getClassLoader());
+
+        // Each module can have its own loader
+    }
+}
+
+---
+
+## 🎯 **Best Practices**
+
+| Practice | Why |
+| :--- | :--- |
+| **Use parent delegation** | Maintains security and uniqueness |
+| **Avoid storing class references in static fields** | Prevents memory leaks |
+| **Clean up custom class loaders** | Allows GC to collect classes |
+| **Use Thread context loader** | For framework resource loading |
+| **Understand loader boundaries** | Prevents ClassCastException |
+| **Override `findClass()` not `loadClass()`** | Preserves delegation model |
+
+---
+
+## 🔑 **Key Takeaways**
+
+1. **Delegation Hierarchy:** Bootstrap → Platform → Application → Custom
+2. **Primary Purpose:** Dynamic class loading with security and uniqueness
+3. **Never override `loadClass()`** unless you have a very good reason
+4. **Custom loaders enable** plugins, hot deployment, and isolation
+5. **Memory leaks occur** when class loaders can't be GC'd
+6. **Java 9+ modules** add another layer of class loading management
+
+The ClassLoader delegation model is Java's **security foundation**, preventing malicious classes
+from replacing system classes while enabling powerful features like plugin architectures and application
+isolation in web containers.

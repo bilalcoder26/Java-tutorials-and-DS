@@ -1,0 +1,292 @@
+. **Explain the difference between `String`, `StringBuilder`, and `StringBuffer**`
+    in terms of memory and thread safety.
+
+    This is one of the most common Java interview questions.
+
+    # String vs StringBuilder vs StringBuffer
+
+    | Feature      | String                              | StringBuilder      | StringBuffer              |
+    | ------------ | ----------------------------------- | ------------------ | ------------------------- |
+    | Mutable      | ❌ No                                | ✅ Yes              | ✅ Yes                     |
+    | Thread Safe  | ✅ Immutable (effectively safe)      | ❌ No               | ✅ Yes                     |
+    | Performance  | Slow for frequent modifications     | Fastest            | Slower than StringBuilder |
+    | Memory Usage | Creates new objects on modification | Reuses same object | Reuses same object        |
+    | Package      | `java.lang`                         | `java.lang`        | `java.lang`               |
+
+    ---
+
+    # 1. String
+
+    A `String` is **immutable**, meaning once created its value cannot be changed.
+
+
+    String str = "Hello";
+    str = str + " World";
+
+    Looks like the original string is modified, but actually:
+
+
+    String str1 = "Hello";
+    String str2 = str1 + " World";
+
+
+    A new object is created.
+
+    ### Memory Behavior
+
+
+    String s = "Java";
+    s = s + " 8";
+
+    Internally:
+
+    Before:
+    s ---> "Java"
+
+    After:
+    s ---> "Java 8"
+             ↑
+    New Object
+
+    "Java" still exists until GC removes it.
+
+    ### Drawback
+
+    Repeated concatenation creates many temporary objects.
+
+    String result = "";
+
+    for(int i=0; i<10000; i++){
+        result += i;
+    }
+
+    This creates thousands of intermediate strings.
+
+    ### Time Complexity
+
+    O(n²)
+
+    for repeated concatenations.
+
+    ---
+
+    # 2. StringBuilder
+
+    `StringBuilder` is **mutable**.
+
+    Instead of creating new objects, it modifies the existing character array.
+
+    StringBuilder sb = new StringBuilder();
+
+    sb.append("Hello");
+    sb.append(" World");
+
+    ### Memory Behavior
+
+    StringBuilder
+        |
+        v
+    [H,e,l,l,o, ,W,o,r,l,d]
+
+    The same object is reused.
+
+    ### Example
+
+    StringBuilder sb = new StringBuilder();
+
+    for(int i=0; i<10000; i++){
+        sb.append(i);
+    }
+
+    Only one object is modified repeatedly.
+
+    ### Benefits
+
+    * Less memory consumption
+    * Better performance
+    * No unnecessary object creation
+
+    ### Thread Safety
+
+    ❌ Not synchronized.
+
+    Multiple threads can corrupt data.
+
+    sb.append("A");
+
+    If many threads call this simultaneously, results may be inconsistent.
+
+    ---
+
+    # 3. StringBuffer
+
+    `StringBuffer` is almost identical to `StringBuilder`.
+
+    Difference:
+
+    public synchronized StringBuffer append(String str)
+
+    Methods are synchronized.
+
+    ### Example
+
+    StringBuffer sb = new StringBuffer();
+
+    sb.append("Hello");
+    sb.append(" World");
+
+    ### Thread Safety
+
+    ✅ Safe for concurrent access.
+
+    synchronized
+
+    ensures only one thread modifies it at a time.
+
+    ### Cost
+
+    Synchronization introduces overhead.
+
+    Therefore:
+
+    StringBuilder > StringBuffer
+
+    in performance.
+
+    ---
+
+    # Internal Difference
+
+    ### StringBuilder
+
+    public final class StringBuilder
+
+    Methods are not synchronized:
+
+    public StringBuilder append(String str)
+
+    ---
+
+    ### StringBuffer
+
+    public final class StringBuffer
+
+    Methods are synchronized:
+
+    public synchronized StringBuffer append(String str)
+
+    ---
+
+    # Memory Comparison
+
+    ## String
+
+    String s = "A";
+    s += "B";
+    s += "C";
+
+    Creates:
+
+    "A"
+    "AB"
+    "ABC"
+
+    3 different objects.
+
+    ---
+
+    ## StringBuilder
+
+    StringBuilder sb =
+        new StringBuilder();
+
+    sb.append("A");
+    sb.append("B");
+    sb.append("C");
+
+    Creates:
+
+    One object only
+
+    and modifies its internal array.
+
+    ---
+
+    # Thread Safety Example
+
+    ### Unsafe
+
+    StringBuilder sb =
+        new StringBuilder();
+
+    Thread t1 =
+        new Thread(() -> sb.append("A"));
+
+    Thread t2 =
+        new Thread(() -> sb.append("B"));
+
+    Possible race conditions.
+
+    ---
+
+    ### Safe
+
+    StringBuffer sb =
+        new StringBuffer();
+
+    Thread t1 =
+        new Thread(() -> sb.append("A"));
+
+    Thread t2 =
+        new Thread(() -> sb.append("B"));
+
+    Synchronization prevents concurrent modification issues.
+
+    ---
+
+    # When to Use Which?
+
+    ### Use String
+
+    When text rarely changes.
+
+    String name = "Bilal";
+
+    Constants and read-only values.
+
+    ---
+
+    ### Use StringBuilder
+
+    Single-threaded scenarios with frequent modifications.
+
+    StringBuilder query =
+        new StringBuilder();
+
+    query.append("SELECT * ");
+    query.append("FROM users");
+
+    Most common choice.
+
+    ---
+
+    ### Use StringBuffer
+
+    When multiple threads modify the same string object.
+
+    StringBuffer sharedBuffer =
+        new StringBuffer();
+
+    Less common today because explicit synchronization or concurrent designs are usually preferred.
+
+    ---
+
+    # Interview Answer (Short Version)
+
+    > `String` is immutable, so every modification creates a new object, leading to higher memory usage and
+    slower performance for repeated concatenations. `StringBuilder` is mutable and not thread-safe,
+    making it the fastest option for string manipulation in single-threaded environments because it
+    reuses the same internal buffer. `StringBuffer` is also mutable but its methods are synchronized,
+    making it thread-safe at the cost of additional synchronization overhead. In practice, use `String`
+    for immutable values, `StringBuilder` for most string-building operations, and `StringBuffer`
+    only when multiple threads must safely modify the same string buffer.

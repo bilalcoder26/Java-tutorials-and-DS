@@ -1,0 +1,197 @@
+8. **What is the difference between `fail-fast` and `fail-safe` iterators?**
+Provide examples from the `util` vs `concurrent` packages.
+
+This is a common Java Collections interview question.
+
+# Fail-Fast vs Fail-Safe Iterators
+
+| Feature                      | Fail-Fast Iterator                                         | Fail-Safe Iterator            |
+| ---------------------------- | ---------------------------------------------------------- | ----------------------------- |
+| Behavior during modification | Throws exception if collection is modified while iterating | Does not throw exception      |
+| Works on                     | Original collection                                        | A copy/snapshot of collection |
+| Exception                    | `ConcurrentModificationException`                          | No exception                  |
+| Performance                  | Faster, less memory                                        | Extra memory for snapshot     |
+| Package                      | `java.util`                                                | `java.util.concurrent`        |
+
+---
+
+# 1. Fail-Fast Iterator (`java.util`)
+
+A fail-fast iterator detects structural modifications to the collection after the iterator is created.
+
+Examples:
+
+* `ArrayList`
+* `HashMap`
+* `HashSet`
+* `LinkedList`
+
+Internally, collections maintain a `modCount`.
+
+When the iterator is created:
+
+expectedModCount = modCount;
+
+During iteration:
+
+if (expectedModCount != modCount)
+    throw new ConcurrentModificationException();
+
+## Example
+
+import java.util.*;
+
+public class FailFastExample {
+    public static void main(String[] args) {
+
+        List<String> list = new ArrayList<>();
+
+        list.add("A");
+        list.add("B");
+        list.add("C");
+
+        for (String item : list) {
+            if (item.equals("B")) {
+                list.remove(item);
+            }
+        }
+    }
+}
+
+Output:
+
+
+Exception in thread "main"
+java.util.ConcurrentModificationException
+
+
+### Why?
+
+The collection is modified while the iterator is traversing it.
+
+---
+
+## Correct Way Using Iterator
+
+Iterator<String> itr = list.iterator();
+
+while (itr.hasNext()) {
+    String item = itr.next();
+
+    if (item.equals("B")) {
+        itr.remove();
+    }
+}
+
+This works because the iterator updates its expected modification count.
+
+---
+
+# 2. Fail-Safe Iterator (`java.util.concurrent`)
+
+Fail-safe iterators operate on a copy (snapshot) of the collection.
+
+Modifications to the original collection do not affect the iterator.
+
+Examples:
+
+* `CopyOnWriteArrayList`
+* `ConcurrentHashMap`
+
+---
+
+## Example: CopyOnWriteArrayList
+
+import java.util.concurrent.CopyOnWriteArrayList;
+
+public class FailSafeExample {
+
+    public static void main(String[] args) {
+
+        CopyOnWriteArrayList<String> list =
+                new CopyOnWriteArrayList<>();
+
+        list.add("A");
+        list.add("B");
+        list.add("C");
+
+        for (String item : list) {
+
+            System.out.println(item);
+
+            if (item.equals("B")) {
+                list.add("D");
+            }
+        }
+
+        System.out.println(list);
+    }
+}
+
+Output:
+
+A
+B
+C
+[A, B, C, D]
+
+No exception occurs.
+
+The iterator continues over the snapshot it captured when iteration began.
+
+---
+
+# ConcurrentHashMap Example
+
+import java.util.concurrent.ConcurrentHashMap;
+
+public class Demo {
+
+    public static void main(String[] args) {
+
+        ConcurrentHashMap<Integer, String> map =
+                new ConcurrentHashMap<>();
+
+        map.put(1, "A");
+        map.put(2, "B");
+
+        for (Integer key : map.keySet()) {
+
+            System.out.println(key);
+
+            map.put(3, "C");
+        }
+    }
+}
+
+No `ConcurrentModificationException` is thrown.
+
+The iterator is **weakly consistent**:
+
+* It may see updates.
+* It may not see updates.
+* It never throws `ConcurrentModificationException`.
+
+---
+
+# Important Interview Point
+
+Strictly speaking, **fail-safe is not an official Java specification term**.
+The Java documentation usually refers to such iterators as:
+
+* Snapshot iterators (`CopyOnWriteArrayList`)
+* Weakly consistent iterators (`ConcurrentHashMap`)
+
+However, in interviews, "fail-safe iterator" is commonly used.
+
+---
+
+# Interview Answer (Short Version)
+
+> Fail-fast iterators, used by collections in the `java.util` package such as `ArrayList` and `HashMap`,
+ throw a `ConcurrentModificationException` if the collection is structurally modified during iteration.
+ They track modifications using an internal `modCount`.
+>
+> Fail-safe iterators, commonly found in `java.util.concurrent` collections such as `CopyOnWriteArrayList` and
+`ConcurrentHashMap`, do not throw `ConcurrentModificationException`. They iterate over a snapshot or use weakly
+consistent traversal, allowing concurrent modifications while iteration is in progress.
