@@ -60,7 +60,7 @@ public class InsertInterval_57 {
         int[][]insertInterval = insertInterval(intervals, newInterval);
 
         System.out.println("insert Interval ");
-        System.out.println(Arrays.deepToString(insertInterval));
+        System.out.println("ans" + Arrays.deepToString(insertInterval));
         for(int[] interval: insertInterval){
             System.out.println("[" + interval[0] + ", " + interval[1] + "]");
         }

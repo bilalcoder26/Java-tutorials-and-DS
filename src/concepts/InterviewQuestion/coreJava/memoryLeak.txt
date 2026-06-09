@@ -79,7 +79,6 @@
     - `private static final ConcurrentHashMap` (often misused without eviction)
 
  ### Example leak:
- ```java
  // LEAKY: No removal or eviction policy
  public class UserSessionManager {
      private static Map<String, UserSession> sessions = new HashMap<>();
@@ -88,7 +87,6 @@
          sessions.put(token, session); // Never removed
      }
  }
- ```
 
  **Resolution:** Replace with `CacheBuilder` (Guava), `ConcurrentHashMap` with scheduled cleanup,
  or `WeakHashMap` for transient data.
@@ -124,12 +122,10 @@
  - Path to GC root: `ConfigCache.configs` (static `ConcurrentHashMap`).
 
  **Root cause:**
- ```java
  // Application added config version on every request, never cleared.
  public static void addConfig(String key, ConfigDTO config) {
      configs.put(key + System.currentTimeMillis(), config);
  }
- ```
 
  **Fix:** Added scheduled cleanup and size cap (max 1000 entries) using Guava `CacheBuilder`.
 

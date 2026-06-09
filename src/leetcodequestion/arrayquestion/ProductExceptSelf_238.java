@@ -93,8 +93,8 @@ public class ProductExceptSelf_238 {
     }
 
     public static void main(String[] args) {
-       int[] ans = productExceptSelfBruteForce(new int[]{1,2,3,4});
-        System.out.println(Arrays.toString(ans));
+//       int[] ans = productExceptSelfBruteForce(new int[]{1,2,3,4});
+//        System.out.println(Arrays.toString(ans));
         int[] ans2 = productofSelfOptimized(new int[]{1,2,3,4});
         System.out.println(Arrays.toString(ans2));
 

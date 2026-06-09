@@ -1,0 +1,306 @@
+//*What is the difference between `volatile` and `synchronized`?** Mention the happens-before relationship.
+## `volatile` vs `synchronized` in Java
+
+Both deal with **thread safety** and **memory visibility**, but serve different purposes and have different guarantees.
+
+---
+
+## Core Differences Table
+
+| Aspect | `volatile` | `synchronized` |
+|--------|-----------|----------------|
+| **Purpose** | Visibility (and limited atomicity) | Mutual exclusion + visibility |
+| **Atomicity** | Single read/write only (no compound actions) | Entire block of code |
+| **Locking** | No locks | Acquires/releases monitor lock |
+| **Performance** | Lighter (no context switching) | Heavier (lock contention, thread blocking) |
+| **Can block threads** | No | Yes |
+| **Use case** | Flags, status indicators, double-checked locking | Critical sections, compound operations |
+
+---
+
+## What `volatile` Guarantees
+
+### 1. Visibility
+When a thread writes to a `volatile` variable:
+- The value is **immediately written to main memory** (not cached in CPU cache)
+- Other threads **read directly from main memory** (not from cache)
+
+### 2. Happens-Before Relationship
+```java
+// Thread A
+volatile boolean flag = false;
+int x = 42;
+flag = true;  // Write to volatile
+
+// Thread B
+if (flag) {   // Read of volatile
+    int y = x;  // Guaranteed to see x = 42, not stale value!
+}
+```
+
+**Rule:** A write to a `volatile` variable **happens-before** any subsequent read of that same `volatile` variable.
+
+### 3. What `volatile` Does NOT Guarantee
+```java
+volatile int count = 0;
+
+// NOT atomic! Three separate operations:
+// 1. Read count
+// 2. Increment
+// 3. Write count
+count++;  // Still race condition!
+```
+
+---
+
+## What `synchronized` Guarantees
+
+### 1. Mutual Exclusion
+Only one thread can execute a synchronized block/method on the same monitor.
+
+### 2. Visibility + Happens-Before
+```java
+// Thread A
+synchronized(lock) {
+    x = 42;     // Write
+    flag = true;
+}  // Lock release
+
+// Thread B
+synchronized(lock) {
+    if (flag) {
+        int y = x;  // Guaranteed to see x = 42
+    }
+}  // Lock acquire
+```
+
+**Rule:** Unlocking a monitor **happens-before** any subsequent locking of the same monitor.
+
+### 3. Atomicity
+Entire block executes as one atomic unit (from other threads' perspective).
+
+---
+
+## The Java Happens-Before Rules
+
+### Volatile Variable Rule
+```java
+// Thread 1
+volatile int x = 0;
+int a = 5;
+x = 10;  // Write volatile
+
+// Thread 2
+if (x == 10) {
+    int b = a;  // Guaranteed to see a = 5 (no data race!)
+}
+```
+
+### Monitor Lock Rule
+```java
+// Thread 1
+synchronized(lock) {
+    data = 100;
+    ready = true;
+}  // unlock happens-before...
+
+// Thread 2
+synchronized(lock) {  // ...lock acquire here
+    if (ready) {
+        int value = data;  // Sees data = 100
+    }
+}
+```
+
+### Other Happens-Before Rules
+1. **Program order rule:** Within a thread, each action happens-before later actions
+2. **Transitivity:** If A happens-before B, and B happens-before C, then A happens-before C
+3. **Thread start:** `Thread.start()` happens-before any action in that thread
+4. **Thread join:** Any action in thread happens-before `Thread.join()` returns
+
+---
+
+## Code Examples
+
+### When to Use `volatile`
+
+**✅ Good use case - Simple flag:**
+```java
+public class ShutdownFlag {
+    private volatile boolean shutdown = false;
+
+    public void shutdown() {
+        shutdown = true;  // Writer thread
+    }
+
+    public void doWork() {
+        while (!shutdown) {  // Reader thread
+            // Work loop - checks flag frequently
+        }
+    }
+}
+```
+
+**✅ Double-checked locking (with volatile):**
+```java
+public class Singleton {
+    private static volatile Singleton instance;  // volatile required!
+
+    public static Singleton getInstance() {
+        if (instance == null) {
+            synchronized (Singleton.class) {
+                if (instance == null) {
+                    instance = new Singleton();
+                }
+            }
+        }
+        return instance;
+    }
+}
+```
+
+**❌ Wrong use - Compound operation:**
+```java
+volatile int counter = 0;
+
+// Don't do this - not atomic!
+public void increment() {
+    counter++;  // Three operations, can lose updates!
+}
+```
+
+### When to Use `synchronized`
+
+**✅ Good use case - Compound operations:**
+```java
+public class Counter {
+    private int count = 0;
+
+    public synchronized void increment() {
+        count++;  // Read-modify-write protected
+    }
+
+    public synchronized int get() {
+        return count;
+    }
+}
+```
+
+**✅ Multiple related variables:**
+```java
+public class Account {
+    private int balance;
+    private String owner;
+
+    public synchronized void transfer(int amount, Account target) {
+        // Both accounts need consistent state
+        if (this.balance >= amount) {
+            this.balance -= amount;
+            target.balance += amount;
+        }
+    }
+}
+```
+
+---
+
+## Memory Visibility Deep Dive
+
+### Without Synchronization (Problem)
+```java
+// Thread 1
+flag = false;
+data = 0;
+data = 42;   // May stay in CPU cache
+flag = true; // May stay in CPU cache
+
+// Thread 2
+while (!flag);  // May never see flag become true (infinite loop)
+int x = data;   // May see stale data = 0, not 42
+```
+
+### With `volatile` (Visibility only)
+```java
+volatile boolean flag = false;
+int data = 0;
+
+// Thread 1
+data = 42;
+flag = true;  // Forces write to main memory (including data!)
+
+// Thread 2
+while (!flag);  // Forces read from main memory
+int x = data;   // Guaranteed to see 42
+```
+
+### With `synchronized` (Visibility + Mutual exclusion)
+```java
+private boolean flag = false;
+private int data = 0;
+private final Object lock = new Object();
+
+// Thread 1
+synchronized(lock) {
+    data = 42;
+    flag = true;
+}  // Flushes all writes to memory
+
+// Thread 2
+synchronized(lock) {
+    while (!flag) { /* wait */ }
+    int x = data;  // Guaranteed fresh
+}
+```
+
+---
+
+## Performance Comparison
+
+| Operation | Relative Cost |
+|-----------|--------------|
+| Normal variable access | 1x (baseline) |
+| `volatile` read | ~1-2x (prevents caching) |
+| `volatile` write | ~2-3x (memory barrier) |
+| Uncontended `synchronized` | ~5-15x |
+| Contended `synchronized` | 50-100x+ (context switching) |
+
+**Note:** Actual costs vary by CPU architecture and JVM implementation.
+
+---
+
+## When to Choose Which
+
+### Choose `volatile` when:
+- Single variable being read/written
+- No compound operations (no `i++`, no check-then-act)
+- Simple flag or status indicator
+- Writer thread doesn't need exclusive access
+- Performance is critical and you can't afford lock overhead
+
+### Choose `synchronized` when:
+- Multiple steps must be atomic (check-then-act, read-modify-write)
+- Multiple variables need consistent state
+- Need exclusive access to a resource
+- Need wait/notify mechanism
+
+### Better alternatives (modern Java):
+- `AtomicInteger`, `AtomicReference` for lock-free operations
+- `LongAdder` for high-contention counters
+- `ReentrantLock` for advanced locking features
+- `ConcurrentHashMap`, `BlockingQueue` for concurrent collections
+
+---
+
+## Key Takeaway
+
+```java
+// volatile = "I promise this variable won't be cached"
+//            (visibility only, no atomicity for compound actions)
+
+// synchronized = "Only one thread at a time"
+//                (mutual exclusion + visibility + atomicity)
+```
+
+**Remember:** `volatile` doesn't make compound operations atomic. Use `synchronized` or `AtomicXXX`
+for `i++`. Both establish happens-before relationships, but through different mechanisms
+ (memory barriers vs. monitor locks).

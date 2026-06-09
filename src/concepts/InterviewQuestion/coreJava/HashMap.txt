@@ -1,0 +1,299 @@
+HashMap<Integer, String> map = new HashMap<>();
+
+map.put(101, "Bilal");
+map.put(102, "Ahmed");
+
+Internally HashMap ek array maintain karta hai.
+
+Node<K,V>[] table;
+Har array index ko bucket kehte hain.
+
+Put Operation Internally
+
+map.put(101, "Bilal");
+
+Step 1: Hash calculate karo
+---------------------------
+hash = hash(key)
+
+Java 8 implementation:
+
+static final int hash(Object key) {
+    int h;
+    return (key == null) ? 0 : (h = key.hashCode()) ^ (h >>> 16);
+}
+
+Example:
+
+101.hashCode() = 101
+Hash value generate ho jayegi.
+
+Step 2: Bucket index calculate karo
+---------------------------
+
+index = (n - 1) & hash
+
+where:
+
+n = table.length
+
+Assume:
+
+capacity = 16
+
+then
+
+index = (16 - 1) & hash
+
+Example:
+
+15 & 101 = 5
+
+Data bucket 5 me jayega.
+
+Step 3: Store Node
+-----------------------
+
+Node(hash, key, value, next)
+
+Structure:
+
+static class Node<K,V> {
+    final int hash;
+    final K key;
+    V value;
+    Node<K,V> next;
+}
+
+Bucket me node insert ho jayega.
+
+
+3. Collision Kya Hai?
+
+Collision tab hoti hai jab do keys same bucket me aa jaye.
+
+Example:
+
+put(101, "A")
+put(117, "B")
+
+Dono ka bucket index 5 aa gaya.
+
+Java 7 / Java 8 dono me initially:
+
+Bucket[5]
+
+A -> B -> null
+
+Yeh LinkedList hoti hai.
+
+4. Java 7 Problem
+
+Agar bahut saare elements same bucket me aa jaye:
+
+A -> B -> C -> D -> E -> F -> G -> H -> I
+
+Search karte waqt:
+
+get(key)
+
+Sequential traversal karna padega.
+
+Time Complexity:
+
+Best Case  : O(1)
+Worst Case : O(n)
+
+Agar attacker intentionally collisions create kare toh performance bahut degrade ho sakti hai.
+
+5. Java 8 Improvement
+
+Java 8 ne long LinkedLists ko balanced tree me convert kar diya.
+
+Yeh feature introduce hua:
+
+LinkedList -> Red Black Tree
+
+jab bucket bahut bada ho jaye.
+
+6. Treeification
+
+Agar ek bucket me nodes ki count:
+
+>= 8
+
+ho jaye to LinkedList ko Red-Black Tree me convert kar diya jata hai.
+
+Constant:
+
+TREEIFY_THRESHOLD = 8
+
+Example
+
+ before
+ A
+  ↓
+ B
+  ↓
+ C
+  ↓
+ D
+  ↓
+ E
+  ↓
+ F
+  ↓
+ G
+  ↓
+ H
+
+ after
+         D
+       /   \
+      B     F
+     / \   / \
+    A  C  E  G
+              \
+               H
+
+               (Actual structure Red-Black Tree hoti hai.)
+
+7. Why Red-Black Tree?
+
+Red-Black Tree self-balancing tree hai.
+
+Operations:
+
+Operation	Complexity
+Search	O(log n)
+Insert	O(log n)
+Delete	O(log n)
+
+LinkedList:
+
+Operation	Complexity
+Search	O(n)
+
+Improvement:
+
+O(n) -> O(log n)
+
+
+8. Treeification Condition
+
+Sirf 8 nodes hone se tree nahi banta.
+
+Ek aur condition hai:
+
+MIN_TREEIFY_CAPACITY = 64
+
+Matlab:
+
+Bucket size >= 8
+AND
+Table capacity >= 64
+
+Tabhi tree banega.
+
+Agar capacity 64 se choti hai:
+
+resize()
+
+kiya jayega instead of treeification.
+
+Reason:
+
+Small table me resize karna tree banane se zyada beneficial hota hai.
+
+9. Untreeification
+
+Agar nodes kam ho jaye:
+
+<= 6
+
+to tree wapas LinkedList ban jata hai.
+
+Constant:
+
+UNTREEIFY_THRESHOLD = 6
+Tree -> LinkedList
+
+10. Get Operation
+map.get(key)
+Step 1
+
+Hash calculate karo.
+
+Step 2
+
+Bucket find karo.
+
+Step 3
+
+Bucket check karo.
+
+Case 1: Single Node
+O(1)
+Case 2: LinkedList
+O(n)
+Case 3: Red-Black Tree
+O(log n)
+
+
+
+11. Resize (Rehashing)
+
+Default capacity:
+
+16
+
+Default load factor:
+
+0.75
+
+Threshold:
+
+16 × 0.75 = 12
+
+Jab 13th element insert hoga:
+
+capacity = 32
+
+ho jayegi.
+
+Is process ko:
+
+Rehashing / Resizing
+kehte hain.
+
+
+12. Internal Structure Summary
+HashMap
+   |
+   v
+Array of Buckets
+   |
+   +--> Bucket 0
+   |
+   +--> Bucket 1
+   |
+   +--> Bucket 2
+   |
+   +--> Bucket 3
+            |
+            v
+         LinkedList
+            |
+            +--> Tree if nodes >= 8
+
+Interview Answer (2-Minute Version)
+
+Java 8 HashMap internally uses an array of buckets. A key's hashCode is converted into a hash value
+and bucket index is calculated using (n-1) & hash. Each bucket initially stores entries as a LinkedList.
+If multiple keys map to the same bucket, collisions occur and nodes are chained together.
+In Java 8, when the number of nodes in a bucket reaches 8 and the table capacity is at least 64,
+the LinkedList is converted into a Red-Black Tree (treeification). This improves lookup performance
+from O(n) to O(log n). If the node count later falls to 6 or less, the tree is converted back into a LinkedList.
+This enhancement significantly improves performance in high-collision scenarios.
+
+

@@ -1,0 +1,192 @@
+**How does a `HashMap` work internally in Java 8?** Explain the transition from LinkedList
+    to balanced trees (Red-Black trees).
+
+## Internal Working of HashMap in Java 8
+
+### Basic Structure
+
+A `HashMap` stores data in an **array of nodes** (called `Node<K,V>` or `TreeNode<K,V>`),
+where each index is called a **bucket**.
+
+// Simplified internal structure
+
+Node<K,V>[] table;  // array of buckets
+int size;           // number of key-value pairs
+int threshold;      // resize threshold (capacity * load factor)
+float loadFactor;   // default 0.75
+
+### Core Operations
+
+#### 1. **put(key, value) - Step by Step**
+
+public V put(K key, V value) {
+    // 1. Hash the key
+    int hash = hash(key);  // Scrambles hashCode to reduce collisions
+
+    // 2. Find bucket index
+    int index = (n - 1) & hash;  // Fast modulo operation
+
+    // 3. Handle bucket collision using linked list OR tree
+    // 4. Resize if threshold exceeded
+}
+
+**Detailed flow:**
+1. Compute `hash = key.hashCode()` then apply **additional scrambling**:
+   static final int hash(Object key) {
+       int h;
+       return (key == null) ? 0 : (h = key.hashCode()) ^ (h >>> 16);
+   }
+   ```
+   - XOR of upper 16 bits with lower 16 bits → better distribution
+
+2. Calculate bucket index: `(table.length - 1) & hash`
+
+3. If bucket is empty → create new `Node` and insert
+
+4. If bucket has nodes → traverse and:
+   - If key exists (hash + `equals()` match) → replace value
+   - If not found → add new node at end (or in tree)
+
+---
+
+## LinkedList → Red-Black Tree Transition
+
+### The Problem: Collision Chains
+
+When multiple keys hash to the same bucket, they form a **linked list**.
+In worst case (poor hash function), complexity degrades:
+
+| Operation | Linked List | Balanced Tree |
+|-----------|-------------|---------------|
+| Insert    | O(1) to O(n) | O(log n) |
+| Lookup    | O(n)         | O(log n) |
+| Delete    | O(n)         | O(log n) |
+
+### Thresholds for Conversion (Java 8+)
+
+static final int TREEIFY_THRESHOLD = 8;      // List → Tree
+static final int UNTREEIFY_THRESHOLD = 6;    // Tree → List
+static final int MIN_TREEIFY_CAPACITY = 64;  // Minimum table size
+
+### When does list become a tree?
+
+**Condition 1:** A single bucket has **≥ 8** nodes in collision chain
+**Condition 2:** Total table size ≥ 64
+
+If table size < 64 even with long chain → **resize** (double table) instead of treeify
+
+### When does tree revert to list?
+
+- When bucket's tree size drops **≤ 6** (during remove operations)
+- Prevents thrashing between list and tree
+
+---
+
+## Visual Example
+
+**Before treeification (linked list, bucket index 7):**
+```
+Bucket 7: [A] -> [B] -> [C] -> [D] -> [E] -> [F] -> [G] -> [H] -> null
+           (8 nodes - ready to treeify)
+```
+
+**After treeification (Red-Black tree):**
+```
+Bucket 7:     [D]
+            /    \
+          [B]     [F]
+         /  \    /  \
+       [A] [C] [E]  [G] \
+                         [H]
+```
+
+Now search is O(log 8) = 3 steps instead of O(8) = 8 steps.
+
+---
+
+## Red-Black Tree Properties
+
+Java uses `TreeNode<K,V>` (extends `LinkedHashMap.Entry`) which implements a **Red-Black tree**:
+
+1. **Self-balancing** - maintains O(log n) guarantee
+2. **Properties enforced:**
+   - Root is black
+   - Red nodes have black children
+   - All paths from root to leaf have same black height
+3. **Operations:** rotate, recolor, and maintain parent/left/right/prev/next links
+
+// Simplified TreeNode structure
+static final class TreeNode<K,V> extends LinkedHashMap.Entry<K,V> {
+    TreeNode<K,V> parent;
+    TreeNode<K,V> left;
+    TreeNode<K,V> right;
+    TreeNode<K,V> prev;  // for linked list access
+    boolean red;
+}
+```
+
+---
+
+## Why These Thresholds?
+
+| Threshold | Value | Reasoning |
+|-----------|-------|-----------|
+| **TREEIFY_THRESHOLD = 8** | 8 | Empirical: Poisson distribution shows probability of 8 collisions is < 0.00000006
+                                      with good hash. If you hit 8, hash is bad or keys are adversarial. |
+| **UNTREEIFY_THRESHOLD = 6** | 6 | Hysteresis: Avoid frequent list ⇄ tree conversions during removals. |
+| **MIN_TREEIFY_CAPACITY = 64** | 64 | Prevents premature treeification. Small tables should resize first
+                            to spread entries. |
+
+---
+
+## Performance Comparison
+
+| Scenario | Java 7 (list only) | Java 8+ (list + tree) |
+|----------|-------------------|----------------------|
+| Normal distribution | O(1) average | O(1) average |
+| Poor hash (many collisions) | O(n) | O(log n) after threshold |
+| Worst case (all keys same bucket) | O(n) | O(log n) |
+| DoS attack (malicious hashCode) | O(n) crashes | O(log n) resilient |
+
+---
+
+## Code Example Showing Transition
+
+// This will trigger treeification in Java 8+
+import java.util.HashMap;
+
+public class HashMapTreeify {
+    public static void main(String[] args) {
+        HashMap<BadHashKey, String> map = new HashMap<>();
+
+        // Add 10 keys with identical hashCode
+        for (int i = 0; i < 10; i++) {
+            map.put(new BadHashKey(i), "value" + i);
+        }
+
+        // Bucket 0 will contain a TreeNode (Red-Black tree),
+        // not a linked list!
+    }
+
+    static class BadHashKey {
+        int id;
+        BadHashKey(int id) { this.id = id; }
+        @Override public int hashCode() { return 0; } // All to same bucket
+        @Override public boolean equals(Object o) {
+            return o instanceof BadHashKey && ((BadHashKey)o).id == id;
+        }
+    }
+}
+
+---
+
+## Key Takeaways
+
+1. **HashMap = array + linked list (default) + tree (optimization)**
+2. **Treeification triggers at 8 collisions** and table size ≥ 64
+3. **Trees improve worst-case** from O(n) to O(log n)
+4. **Red-Black trees** chosen for balance between insertion and search speed
+5. **Hysteresis** (8 vs 6 thresholds) prevents conversion thrashing
+6. **Resize (rehashing)** also helps by redistributing entries across more buckets
+
+This design makes Java 8+ HashMap **DoS-resistant** and predictable even with pathological hash functions.

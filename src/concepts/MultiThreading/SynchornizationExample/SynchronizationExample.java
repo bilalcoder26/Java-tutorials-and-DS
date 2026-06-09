@@ -1,4 +1,4 @@
-package multiThreading.SynchornizationExample;
+package concepts.MultiThreading.SynchornizationExample;
 
 
 

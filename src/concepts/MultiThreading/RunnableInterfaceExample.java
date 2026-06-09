@@ -1,4 +1,4 @@
-package multiThreading;
+package concepts.MultiThreading;
 
 class MyTask implements Runnable{
 

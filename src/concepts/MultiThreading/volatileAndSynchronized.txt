@@ -1,0 +1,338 @@
+//*What is the difference between `volatile` and `synchronized`?** Mention the happens-before relationship.
+
+Ye Java Memory Model (JMM) ka important interview question hai.
+
+# Volatile vs Synchronized
+
+| Feature          | volatile                             | synchronized                            |
+| ---------------- | ------------------------------------ | --------------------------------------- |
+| Visibility       | ✅ Yes                                | ✅ Yes                                   |
+| Atomicity        | ❌ No                                 | ✅ Yes                                   |
+| Mutual Exclusion | ❌ No                                 | ✅ Yes                                   |
+| Thread Blocking  | ❌ No                                 | ✅ Yes                                   |
+| Performance      | Faster                               | Slower (locking overhead)               |
+| Use Case         | Simple shared flags/status variables | Critical sections, shared mutable state |
+
+---
+
+# 1. volatile
+
+`volatile` ensure karta hai ki ek thread dwara variable me kiya gaya update dusre threads ko immediately visible ho.
+
+class Shared {
+    volatile boolean flag = false;
+}
+
+Thread 1:
+
+flag = true;
+
+Thread 2:
+
+while(!flag) {
+    // wait
+}
+
+Without `volatile`, Thread 2 cached value read kar sakta hai aur loop me hi atka reh sakta hai.
+
+With `volatile`:
+
+Main Memory
+     ↑ ↓
+All Threads
+
+Har read/write directly main memory se synchronized rehti hai.
+
+---
+
+# Problem: volatile is NOT Atomic
+
+volatile int count = 0;
+
+count++;
+
+Actually:
+
+read count
+add 1
+write count
+```
+
+Teen operations hain.
+
+Agar do threads ek saath execute kare:
+
+Thread1 reads 5
+Thread2 reads 5
+
+Thread1 writes 6
+Thread2 writes 6
+
+Expected:
+
+7
+```
+
+Actual:
+
+6
+```
+
+Lost update ho gaya.
+
+Isliye:
+
+volatile => Visibility only
+```
+
+Atomicity guarantee nahi karta.
+
+---
+
+# 2. synchronized
+
+`synchronized` visibility + atomicity dono provide karta hai.
+
+public synchronized void increment() {
+    count++;
+}
+```
+
+Equivalent:
+
+synchronized(this) {
+    count++;
+}
+```
+
+Ek time par sirf ek thread lock acquire kar sakta hai.
+
+Thread1 --> lock acquired
+Thread2 --> waiting
+Thread3 --> waiting
+
+Race condition eliminate ho jati hai.
+
+---
+
+# Example
+
+Without synchronization:
+
+count++;
+
+Result:
+
+Race Condition
+
+With synchronization:
+
+synchronized(this) {
+    count++;
+}
+
+Result:
+
+Thread Safe
+
+---
+
+# Java Memory Model (JMM)
+
+JMM define karta hai ki threads memory ko kaise read/write karenge.
+
+Main concepts:
+
+1. Visibility
+2. Ordering
+3. Atomicity
+
+---
+
+# Happens-Before Relationship
+
+Interview me ye term bahut poochi jati hai.
+
+### Definition
+
+Agar:
+
+Action A happens-before Action B
+
+To:
+
+A ke changes B ko definitely visible honge.
+
+Aur A reorder bhi nahi hoga B ke baad.
+
+---
+
+# Happens-Before with volatile
+
+volatile boolean flag = false;
+int data = 0;
+
+Thread 1:
+
+data = 100;
+flag = true;
+
+
+Thread 2:
+
+if(flag) {
+    System.out.println(data);
+}
+
+Because:
+
+flag = true;
+
+is a volatile write.
+
+And:
+
+if(flag)
+
+is a volatile read.
+
+JMM rule:
+
+Volatile Write
+        happens-before
+Volatile Read
+
+Therefore Thread 2 will definitely see:
+
+data = 100
+
+Output:
+
+100
+```
+
+---
+
+# Happens-Before with synchronized
+
+Thread 1:
+
+synchronized(lock) {
+    count = 10;
+}
+```
+
+Thread 2:
+
+```java
+synchronized(lock) {
+    System.out.println(count);
+}
+```
+
+JMM Rule:
+
+Monitor Unlock
+      happens-before
+Subsequent Monitor Lock
+```
+
+Meaning:
+
+```text
+Thread1 exits synchronized block
+        ↓
+Thread2 enters same synchronized block
+```
+
+Thread2 will see all updates made by Thread1.
+
+---
+
+# Key Happens-Before Rules for Interviews
+
+### 1. Program Order Rule
+
+Within same thread:
+
+a = 10;
+b = 20;
+
+a=10 happens-before b=20
+
+---
+
+### 2. Volatile Rule
+
+volatile write
+      happens-before
+volatile read
+
+---
+
+### 3. Monitor Lock Rule
+
+unlock
+   happens-before
+subsequent lock
+
+---
+
+### 4. Thread Start Rule
+
+t.start();
+```
+
+Everything before:
+
+start()
+```
+
+is visible to the started thread.
+
+---
+
+### 5. Thread Join Rule
+
+t.join();
+```
+
+After join returns:
+
+all actions of thread t
+are visible
+```
+
+---
+
+# Interview Answer (Short Version)
+
+**`volatile` provides visibility and ordering guarantees but does not provide atomicity or mutual exclusion.
+A write to a volatile variable happens-before every subsequent read of that variable. `synchronized`
+provides visibility, atomicity, and mutual exclusion by using monitor locks.
+In the Java Memory Model, releasing a monitor (unlock) happens-before acquiring the same monitor (lock),
+ensuring that changes made by one thread are visible to another.**
+
+### Easy Memory Trick
+
+```text
+volatile
+   = Visibility + Ordering
+
+synchronized
+   = Visibility + Ordering + Atomicity + Locking
+```
+
+So if you only need a shared flag:
+
+```java
+volatile boolean running;
+```
+
+If multiple threads modify shared data:
+
+```java
+synchronized
+```
+
+(or modern alternatives like `AtomicInteger`, locks, etc.).

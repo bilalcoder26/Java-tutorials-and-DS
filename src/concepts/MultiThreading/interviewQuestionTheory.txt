@@ -577,7 +577,7 @@ static method of that class at a time."
 | Synchronized static method | `ClassName.class` (class) | All instances of that class |
 
 **Synchronized static block equivalent:**
-> ```java
+
 > class SharedResource {
 >     private static int counter = 0;
 >
@@ -587,7 +587,6 @@ static method of that class at a time."
 >         }
 >     }
 > }
-> ```
 
 **Short version for interview:**
 > "Yes, static methods can be synchronized. The lock is on the **class object** (`ClassName.class`),
@@ -641,9 +640,7 @@ If thread A calls `threadB.join()`, thread A will pause until thread B completes
 > Both threads finished. Main thread continues.
 
 **Join with timeout:**
-> ```java
 > t1.join(2000);  // Wait for t1, but only for 2 seconds maximum
-> ```
 
 **Short version for interview:**
 > "`join()` makes the current thread wait until another thread dies.
@@ -665,59 +662,47 @@ Here are a few other important thread methods in Java:
 ### 1. **sleep()**
 Pauses the current thread for a specified amount of time.
 
-```java
 Thread.sleep(1000);  // pauses for 1 second
-```
 
 ---
 
 ### 2. **yield()**
 Hints to the scheduler that the current thread is willing to give up CPU time.
 
-```java
 Thread.yield();  // gives hint to scheduler
-```
 
 ---
 
 ### 3. **interrupt()**
 Interrupts a thread that is sleeping or waiting.
 
-```java
 thread.interrupt();  // interrupts the target thread
-```
 
 ---
 
 ### 4. **isAlive()**
 Checks if a thread is still running.
 
-```java
 if (thread.isAlive()) {
     System.out.println("Thread is still running");
 }
-```
 
 ---
 
 ### 5. **currentThread()**
 Returns a reference to the currently running thread.
 
-```java
 Thread current = Thread.currentThread();
 System.out.println(current.getName());
-```
 
 ---
 
 ### 6. **setName() / getName()**
 Sets or gets the name of a thread.
 
-```java
 Thread t = new Thread();
 t.setName("MyWorker");
 String name = t.getName();  // returns "MyWorker"
-```
 
 ---
 
@@ -727,7 +712,6 @@ Marks a thread as daemon (background thread). Daemon threads don't prevent JVM f
 Thread t = new Thread();
 t.setDaemon(true);  // JVM exits even if this thread is running
 t.start();
-```
 
 ---
 
