@@ -1,0 +1,335 @@
+## 🔒 **Preventing Deadlock in Java**
+
+A **deadlock** occurs when two or more threads are blocked forever, each waiting for a resource held by another.
+The most common prevention strategy is to **break one of the four necessary conditions** for deadlock.
+
+---
+
+## 📋 **The 4 Necessary Conditions for Deadlock**
+
+Deadlock occurs only when ALL four conditions are met:
+
+| Condition | Description | How to Break |
+
+| 1. **Mutual Exclusion** | Resources cannot be shared | ❌ Hard to break (resources often need exclusivity) |
+| 2. **Hold and Wait** | Thread holds resources while waiting for others | ✅ **Break** - Acquire all resources at once |
+| 3. **No Preemption** | Resources cannot be forcibly taken | ✅ **Break** - Use timeouts or interruption |
+| 4. **Circular Wait** | Each thread waits for another in a cycle | ✅ **Break** - Impose a global resource ordering |
+
+---
+
+## 🎯 **Focus: Breaking Circular Wait Condition**
+
+The **circular wait** is the most practical condition to break. It occurs when:
+
+
+Thread A holds Resource 1, waits for Resource 2
+Thread B holds Resource 2, waits for Resource 1
+Forms a cycle: A → R1 → B → R2 → A
+
+### **Solution: Enforce a Global Resource Ordering**
+
+Assign a unique numeric order to all resources and require threads to acquire them in **ascending order**.
+
+---
+
+## 💻 **Deadlock Example (Circular Wait)**
+
+public class DeadlockExample {
+    private static final Object RESOURCE_A = new Object();
+    private static final Object RESOURCE_B = new Object();
+
+    public static void main(String[] args) {
+        // Thread 1: Acquires A then B
+        Thread t1 = new Thread(() -> {
+            synchronized (RESOURCE_A) {
+                System.out.println("Thread 1: Locked A");
+                sleep(100);
+
+                synchronized (RESOURCE_B) {
+                    System.out.println("Thread 1: Locked B");
+                }
+            }
+        });
+
+        // Thread 2: Acquires B then A → CIRCULAR WAIT!
+        Thread t2 = new Thread(() -> {
+            synchronized (RESOURCE_B) {
+                System.out.println("Thread 2: Locked B");
+                sleep(100);
+
+                synchronized (RESOURCE_A) {
+                    System.out.println("Thread 2: Locked A");
+                }
+            }
+        });
+
+        t1.start();
+        t2.start();
+    }
+
+    private static void sleep(int ms) {
+        try { Thread.sleep(ms); }
+        catch (InterruptedException e) {}
+    }
+}
+// Possible Output:
+// Thread 1: Locked A
+// Thread 2: Locked B
+// (Program hangs - DEADLOCK!)
+
+---
+
+## ✅ **Solution 1: Break Circular Wait with Resource Ordering**
+
+public class DeadlockPrevention {
+    private static final Object RESOURCE_A = new Object();
+    private static final Object RESOURCE_B = new Object();
+
+    // Assign numeric order: A=1, B=2
+    private static final int ORDER_A = 1;
+    private static final int ORDER_B = 2;
+
+    // Helper to acquire locks in order
+    private static void acquireLocks(Object r1, int order1, Object r2, int order2) {
+        if (order1 < order2) {
+            synchronized (r1) {
+                System.out.println(Thread.currentThread().getName() + ": Locked " + r1);
+                synchronized (r2) {
+                    System.out.println(Thread.currentThread().getName() + ": Locked " + r2);
+                }
+            }
+        } else {
+            synchronized (r2) {
+                System.out.println(Thread.currentThread().getName() + ": Locked " + r2);
+                synchronized (r1) {
+                    System.out.println(Thread.currentThread().getName() + ": Locked " + r1);
+                }
+            }
+        }
+    }
+
+    public static void main(String[] args) {
+        // Both threads now acquire locks in same order (A then B)
+        Thread t1 = new Thread(() -> acquireLocks(RESOURCE_A, ORDER_A, RESOURCE_B, ORDER_B), "Thread-1");
+        Thread t2 = new Thread(() -> acquireLocks(RESOURCE_A, ORDER_A, RESOURCE_B, ORDER_B), "Thread-2");
+
+        t1.start();
+        t2.start();
+    }
+}
+// Output (no deadlock):
+// Thread-1: Locked java.lang.Object@...
+// Thread-1: Locked java.lang.Object@...
+// Thread-2: Locked java.lang.Object@...
+// Thread-2: Locked java.lang.Object@...
+
+---
+
+## ✅ **Solution 2: Break "Hold and Wait" - Acquire All Resources Atomically**
+
+import java.util.concurrent.locks.Lock;
+import java.util.concurrent.locks.ReentrantLock;
+
+public class AtomicAcquisition {
+    private static final Lock lock1 = new ReentrantLock();
+    private static final Lock lock2 = new ReentrantLock();
+
+    // Method that acquires both locks atomically
+    private static boolean acquireBothLocks(Lock l1, Lock l2) {
+        while (true) {
+            boolean gotLock1 = false;
+            boolean gotLock2 = false;
+
+            try {
+                gotLock1 = l1.tryLock();
+                gotLock2 = l2.tryLock();
+
+                if (gotLock1 && gotLock2) {
+                    return true; // Successfully acquired both
+                }
+            } finally {
+                if (!(gotLock1 && gotLock2)) {
+                    if (gotLock1) l1.unlock();
+                    if (gotLock2) l2.unlock();
+                }
+            }
+
+            // Wait before retrying
+            try { Thread.sleep(10); }
+            catch (InterruptedException e) { return false; }
+        }
+    }
+
+    public static void main(String[] args) {
+        Runnable task = () -> {
+            if (acquireBothLocks(lock1, lock2)) {
+                try {
+                    System.out.println(Thread.currentThread().getName() + " acquired both locks");
+                    // Critical section
+                } finally {
+                    lock1.unlock();
+                    lock2.unlock();
+                }
+            }
+        };
+
+        new Thread(task, "Thread-1").start();
+        new Thread(task, "Thread-2").start();
+    }
+}
+
+---
+
+## ✅ **Solution 3: Use Timeout to Break No Preemption**
+
+import java.util.concurrent.*;
+import java.util.concurrent.locks.*;
+
+public class TimeoutPrevention {
+    private static final Lock lock1 = new ReentrantLock();
+    private static final Lock lock2 = new ReentrantLock();
+
+    public static void main(String[] args) {
+        Runnable task1 = () -> {
+            try {
+                // Try to acquire lock1 within 1 second
+                if (lock1.tryLock(1, TimeUnit.SECONDS)) {
+                    System.out.println("Thread 1: Got lock1");
+                    Thread.sleep(100);
+
+                    // Try to acquire lock2 within 1 second
+                    if (lock2.tryLock(1, TimeUnit.SECONDS)) {
+                        System.out.println("Thread 1: Got lock2");
+                        lock2.unlock();
+                    } else {
+                        System.out.println("Thread 1: Couldn't get lock2 - backing off");
+                    }
+                    lock1.unlock();
+                }
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        };
+
+        Runnable task2 = () -> {
+            try {
+                // Same order as task1 to prevent deadlock
+                if (lock1.tryLock(1, TimeUnit.SECONDS)) {
+                    System.out.println("Thread 2: Got lock1");
+                    Thread.sleep(100);
+
+                    if (lock2.tryLock(1, TimeUnit.SECONDS)) {
+                        System.out.println("Thread 2: Got lock2");
+                        lock2.unlock();
+                    }
+                    lock1.unlock();
+                }
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        };
+
+        new Thread(task1).start();
+        new Thread(task2).start();
+    }
+}
+
+---
+
+## 🛠️ **Additional Prevention Strategies**
+
+### **1. Use High-Level Concurrency Utilities**
+import java.util.concurrent.*;
+
+// These are deadlock-free by design
+public class HighLevelUtilities {
+    public static void main(String[] args) {
+        // BlockingQueue - no manual locking
+        BlockingQueue<String> queue = new ArrayBlockingQueue<>(10);
+
+        // ConcurrentHashMap - fine-grained locking
+        ConcurrentHashMap<String, String> map = new ConcurrentHashMap<>();
+
+        // CountDownLatch - coordination without locks
+        CountDownLatch latch = new CountDownLatch(2);
+    }
+}
+
+### **2. Use tryLock() with Back-off Strategy**
+
+public class BackoffStrategy {
+    private static final Random random = new Random();
+
+    public static boolean attemptWithBackoff(Lock l1, Lock l2) {
+        int retries = 0;
+        while (retries < 5) {
+            try {
+                if (l1.tryLock()) {
+                    try {
+                        if (l2.tryLock(100, TimeUnit.MILLISECONDS)) {
+                            return true;
+                        }
+                    } finally {
+                        if (!l2.isHeldByCurrentThread()) {
+                            l1.unlock();
+                        }
+                    }
+                }
+
+                // Exponential backoff
+                long sleepTime = (long) (Math.pow(2, retries) * 10);
+                Thread.sleep(sleepTime);
+                retries++;
+
+            } catch (InterruptedException e) {
+                return false;
+            }
+        }
+        return false;
+    }
+}
+
+---
+
+## 📊 **Prevention Strategy Comparison**
+
+| Strategy | Best For | Trade-offs |
+
+| **Resource Ordering** | Simple, predictable systems | Requires global knowledge |
+| **Atomic Acquisition** | Small number of resources | Can lead to resource starvation |
+| **Timeout + Retry** | Real-time systems | Performance overhead |
+| **High-level Utilities** | Most applications | Less control over locking |
+
+---
+
+## 🎯 **Best Practices Summary**
+
+1. **✅ Always acquire locks in a consistent global order**
+2. **✅ Use `tryLock()` with timeouts** instead of `synchronized`
+3. **✅ Prefer `java.util.concurrent` utilities** over raw locks
+4. **✅ Keep locking scope as small as possible**
+5. **✅ Avoid nested locks** when possible
+6. **✅ Use static analysis tools** (FindBugs, SpotBugs) to detect potential deadlocks
+7. **✅ Document lock ordering conventions** in your codebase
+
+
+// Example of well-documented lock ordering
+public class BankAccount {
+    private final int accountId; // Used for lock ordering
+
+    // RULE: Always lock accounts in ascending order of accountId
+    public void transfer(BankAccount from, BankAccount to, int amount) {
+        BankAccount first = from.accountId < to.accountId ? from : to;
+        BankAccount second = from.accountId < to.accountId ? to : from;
+
+        synchronized(first) {
+            synchronized(second) {
+                // Transfer logic
+            }
+        }
+    }
+}
+
+By breaking just **one** of the four necessary conditions—especially **circular wait** through
+ resource ordering—you can completely eliminate deadlocks from your Java applications.

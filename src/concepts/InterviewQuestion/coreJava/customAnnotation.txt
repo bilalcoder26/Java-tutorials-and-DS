@@ -1,0 +1,547 @@
+13. **How do you implement a custom Annotation in Java?**
+## 📝 **How to Implement a Custom Annotation in Java**
+
+Creating custom annotations in Java allows you to add metadata to your code that can be processed at compile-time or runtime. Let me walk you through the complete process.
+
+---
+
+## 🏗️ **Basic Structure of a Custom Annotation**
+
+```java
+// Syntax: @interface keyword
+// @Target: Where the annotation can be used
+// @Retention: How long the annotation is kept
+
+import java.lang.annotation.*;
+
+@Target(ElementType.METHOD)  // Can be used on methods only
+@Retention(RetentionPolicy.RUNTIME)  // Available at runtime via reflection
+public @interface MyCustomAnnotation {
+    // Annotation elements (like methods)
+    String value() default "";
+    int priority() default 0;
+}
+```
+
+---
+
+## 📋 **Step-by-Step Implementation**
+
+### **Step 1: Import Required Annotations**
+```java
+import java.lang.annotation.ElementType;
+import java.lang.annotation.Retention;
+import java.lang.annotation.RetentionPolicy;
+import java.lang.annotation.Target;
+```
+
+### **Step 2: Choose @Target (Where annotation can be used)**
+
+```java
+@Target({
+    ElementType.TYPE,        // Class, interface, enum
+    ElementType.FIELD,       // Field declaration
+    ElementType.METHOD,      // Method declaration
+    ElementType.PARAMETER,   // Parameter declaration
+    ElementType.CONSTRUCTOR, // Constructor declaration
+    ElementType.LOCAL_VARIABLE, // Local variable
+    ElementType.ANNOTATION_TYPE, // Another annotation
+    ElementType.PACKAGE,     // Package declaration
+    ElementType.TYPE_PARAMETER, // Type parameter (Java 8+)
+    ElementType.TYPE_USE     // Any type usage (Java 8+)
+})
+```
+
+### **Step 3: Choose @Retention (When annotation is available)**
+
+```java
+@Retention(RetentionPolicy.SOURCE)   // Discarded at compile-time (no .class)
+@Retention(RetentionPolicy.CLASS)    // Stored in .class but not at runtime (default)
+@Retention(RetentionPolicy.RUNTIME)  // Available at runtime via reflection
+```
+
+---
+
+## 💡 **Complete Example 1: Simple Validation Annotation**
+
+```java
+import java.lang.annotation.*;
+import java.lang.reflect.*;
+
+// 1. DEFINE THE ANNOTATION
+@Target(ElementType.FIELD)
+@Retention(RetentionPolicy.RUNTIME)
+@interface NotNull {
+    String message() default "Field cannot be null";
+}
+
+@Target(ElementType.FIELD)
+@Retention(RetentionPolicy.RUNTIME)
+@interface MaxLength {
+    int value() default 255;
+    String message() default "Exceeds maximum length";
+}
+
+// 2. USE THE ANNOTATION
+class User {
+    @NotNull(message = "Username is required")
+    private String username;
+
+    @MaxLength(value = 50, message = "Email cannot exceed 50 characters")
+    private String email;
+
+    // Constructors, getters, setters
+    public User(String username, String email) {
+        this.username = username;
+        this.email = email;
+    }
+
+    public String getUsername() { return username; }
+    public String getEmail() { return email; }
+}
+
+// 3. PROCESS THE ANNOTATION (Validation Engine)
+class ValidationEngine {
+    public static void validate(Object obj) throws IllegalAccessException {
+        Field[] fields = obj.getClass().getDeclaredFields();
+
+        for (Field field : fields) {
+            field.setAccessible(true);
+            Object value = field.get(obj);
+
+            // Check @NotNull
+            if (field.isAnnotationPresent(NotNull.class)) {
+                NotNull annotation = field.getAnnotation(NotNull.class);
+                if (value == null) {
+                    throw new IllegalArgumentException(annotation.message());
+                }
+            }
+
+            // Check @MaxLength
+            if (field.isAnnotationPresent(MaxLength.class) && value instanceof String) {
+                MaxLength annotation = field.getAnnotation(MaxLength.class);
+                String strValue = (String) value;
+                if (strValue.length() > annotation.value()) {
+                    throw new IllegalArgumentException(annotation.message());
+                }
+            }
+        }
+    }
+}
+
+// 4. DEMONSTRATION
+public class CustomAnnotationExample {
+    public static void main(String[] args) {
+        User validUser = new User("john_doe", "john@example.com");
+        User invalidUser = new User(null, "This email address is way too long and will definitely exceed the maximum allowed length of 50 characters");
+
+        try {
+            ValidationEngine.validate(validUser);
+            System.out.println("Valid user passed validation ✓");
+
+            ValidationEngine.validate(invalidUser);
+        } catch (IllegalException e) {
+            System.out.println("Validation failed: " + e.getMessage());
+        }
+    }
+}
+```
+
+---
+
+## 🔧 **Example 2: Method Timing Annotation**
+
+```java
+import java.lang.annotation.*;
+import java.lang.reflect.*;
+import java.util.*;
+
+// Custom annotation for timing methods
+@Target(ElementType.METHOD)
+@Retention(RetentionPolicy.RUNTIME)
+@interface Timed {
+    String unit() default "milliseconds";
+    boolean verbose() default false;
+}
+
+// Service with timed methods
+class PaymentService {
+    @Timed(verbose = true)
+    public void processPayment(double amount) {
+        // Simulate work
+        try { Thread.sleep(100); }
+        catch (InterruptedException e) {}
+        System.out.println("Processed payment: $" + amount);
+    }
+
+    @Timed(unit = "nanoseconds")
+    public void validateCard(String cardNumber) {
+        // Simulate validation
+        try { Thread.sleep(50); }
+        catch (InterruptedException e) {}
+        System.out.println("Card validated: " + cardNumber);
+    }
+}
+
+// Proxy to intercept and time method calls
+class TimingProxy {
+    public static Object createProxy(Object target) {
+        return java.lang.reflect.Proxy.newProxyInstance(
+            target.getClass().getClassLoader(),
+            target.getClass().getInterfaces(),
+            (proxy, method, args) -> {
+                if (method.isAnnotationPresent(Timed.class)) {
+                    Timed annotation = method.getAnnotation(Timed.class);
+                    long start = System.nanoTime();
+
+                    Object result = method.invoke(target, args);
+
+                    long end = System.nanoTime();
+                    long duration = end - start;
+
+                    if (annotation.unit().equals("milliseconds")) {
+                        duration = duration / 1_000_000;
+                    }
+
+                    System.out.printf("Method %s took %d %s%n",
+                        method.getName(), duration, annotation.unit());
+
+                    if (annotation.verbose()) {
+                        System.out.println("  Arguments: " + Arrays.toString(args));
+                        System.out.println("  Return: " + result);
+                    }
+
+                    return result;
+                }
+                return method.invoke(target, args);
+            }
+        );
+    }
+}
+
+// Make PaymentService implement an interface for proxy
+interface Payment {
+    void processPayment(double amount);
+    void validateCard(String cardNumber);
+}
+
+class PaymentServiceImpl implements Payment {
+    @Timed(verbose = true)
+    public void processPayment(double amount) {
+        try { Thread.sleep(100); }
+        catch (InterruptedException e) {}
+        System.out.println("Processed payment: $" + amount);
+    }
+
+    @Timed(unit = "nanoseconds")
+    public void validateCard(String cardNumber) {
+        try { Thread.sleep(50); }
+        catch (InterruptedException e) {}
+        System.out.println("Card validated: " + cardNumber);
+    }
+}
+
+// Run it
+public class TimingDemo {
+    public static void main(String[] args) {
+        Payment service = new PaymentServiceImpl();
+        Payment proxy = (Payment) TimingProxy.createProxy(service);
+
+        proxy.processPayment(99.99);
+        proxy.validateCard("1234-5678-9012-3456");
+    }
+}
+```
+
+---
+
+## 🎨 **Example 3: Custom Annotation with Default Values**
+
+```java
+import java.lang.annotation.*;
+
+// Complex annotation with multiple elements
+@Target(ElementType.TYPE)
+@Retention(RetentionPolicy.RUNTIME)
+@interface ApiEndpoint {
+    String path() default "/";
+    String method() default "GET";
+    boolean deprecated() default false;
+    String[] roles() default {};
+    Class<?> responseType() default Object.class;
+
+    // Nested annotation
+    @interface Auth {
+        boolean required() default true;
+        String provider() default "jwt";
+    }
+
+    Auth auth() default @Auth;
+}
+
+// Using the annotation
+@ApiEndpoint(
+    path = "/api/users",
+    method = "POST",
+    roles = {"ADMIN", "USER"},
+    auth = @ApiEndpoint.Auth(required = true, provider = "oauth2")
+)
+class CreateUserController {
+    public void execute() {
+        System.out.println("Creating user...");
+    }
+}
+
+// Processing
+public class ApiScanner {
+    public static void main(String[] args) {
+        Class<?> controller = CreateUserController.class;
+
+        if (controller.isAnnotationPresent(ApiEndpoint.class)) {
+            ApiEndpoint api = controller.getAnnotation(ApiEndpoint.class);
+
+            System.out.println("API Endpoint:");
+            System.out.println("  Path: " + api.path());
+            System.out.println("  Method: " + api.method());
+            System.out.println("  Deprecated: " + api.deprecated());
+            System.out.println("  Roles: " + String.join(", ", api.roles()));
+            System.out.println("  Auth Required: " + api.auth().required());
+            System.out.println("  Auth Provider: " + api.auth().provider());
+        }
+    }
+}
+```
+
+---
+
+## 🚀 **Example 4: Compile-Time Processing (Annotation Processor)**
+
+```java
+// Annotation definition
+@Target(ElementType.TYPE)
+@Retention(RetentionPolicy.SOURCE)  // SOURCE because processor runs at compile-time
+@interface Builder {
+    String className() default "";
+}
+
+// Save this in src/main/java/com/example/BuilderProcessor.java
+// This is an annotation processor (runs at compile time)
+import javax.annotation.processing.*;
+import javax.lang.model.*;
+import javax.lang.model.element.*;
+import java.util.Set;
+import java.io.*;
+
+@SupportedAnnotationTypes("com.example.Builder")
+@SupportedSourceVersion(SourceVersion.RELEASE_17)
+public class BuilderProcessor extends AbstractProcessor {
+
+    @Override
+    public boolean process(Set<? extends TypeElement> annotations,
+                          RoundEnvironment roundEnv) {
+        for (Element element : roundEnv.getElementsAnnotatedWith(Builder.class)) {
+            if (element.getKind() == ElementKind.CLASS) {
+                TypeElement classElement = (TypeElement) element;
+                generateBuilderClass(classElement);
+            }
+        }
+        return true;
+    }
+
+    private void generateBuilderClass(TypeElement classElement) {
+        String className = classElement.getSimpleName().toString();
+        String packageName = processingEnv.getElementUtils()
+                              .getPackageOf(classElement).toString();
+        String builderName = className + "Builder";
+
+        try {
+            JavaFileObject builderFile = processingEnv.getFiler()
+                .createSourceFile(packageName + "." + builderName);
+
+            try (PrintWriter out = new PrintWriter(builderFile.openWriter())) {
+                out.println("package " + packageName + ";");
+                out.println("public class " + builderName + " {");
+                out.println("    private " + className + " instance;");
+                out.println("    public " + builderName + "() {");
+                out.println("        instance = new " + className + "();");
+                out.println("    }");
+                out.println("    public " + className + " build() {");
+                out.println("        return instance;");
+                out.println("    }");
+                out.println("}");
+            }
+        } catch (IOException e) {
+            e.printStackTrace();
+        }
+    }
+}
+```
+
+---
+
+## 📊 **Allowed Element Types in Annotations**
+
+| Type | Can be used? | Example |
+| :--- | :--- | :--- |
+| Primitive types | ✅ | `int`, `long`, `boolean` |
+| String | ✅ | `String name()` |
+| Class | ✅ | `Class<?> type()` |
+| Enum | ✅ | `MyEnum value()` |
+| Annotation | ✅ | `MyAnnotation ann()` |
+| Array of above | ✅ | `String[] names()` |
+
+```java
+// Example showing all possible types
+@interface CompleteAnnotation {
+    int id();                              // Primitive
+    String name();                         // String
+    Class<?> type() default Object.class;  // Class
+    Level level() default Level.INFO;      // Enum
+    MyAnnotation nested();                 // Annotation
+    String[] tags();                       // Array
+}
+```
+
+---
+
+## ⚠️ **Important Restrictions**
+
+```java
+// ❌ NOT ALLOWED:
+@interface InvalidAnnotation {
+    // Cannot use wrapper types
+    Integer value();  // ❌ Use int
+
+    // Cannot use null as default
+    String name() default null;  // ❌ Use empty string or custom value
+
+    // Cannot use generic types
+    List<String> list();  // ❌ No generics
+
+    // Cannot use Object type
+    Object data();  // ❌ Only specific types
+}
+
+// ✅ CORRECT:
+@interface ValidAnnotation {
+    int value() default 0;           // Primitive
+    String name() default "";        // String with default
+    String[] tags() default {};      // Empty array default
+}
+```
+
+---
+
+## 🎯 **Real-World Use Cases**
+
+### **1. Unit Testing (like JUnit)**
+```java
+@Test
+@DisplayName("Should calculate correct total")
+@Order(1)
+void testCalculation() {
+    // Test code
+}
+```
+
+### **2. Dependency Injection (like Spring)**
+```java
+@Autowired
+private UserService userService;
+
+@Value("${app.name}")
+private String appName;
+
+@Transactional
+public void saveUser(User user) {
+    // Transactional logic
+}
+```
+
+### **3. Validation (like Bean Validation)**
+```java
+@NotNull
+@Size(min = 2, max = 50)
+private String name;
+
+@Email
+@NotBlank
+private String email;
+```
+
+### **4. API Documentation (like Swagger)**
+```java
+@ApiOperation(value = "Get user by ID", notes = "Returns user details")
+@ApiResponses({
+    @ApiResponse(code = 200, message = "Success"),
+    @ApiResponse(code = 404, message = "User not found")
+})
+@GetMapping("/users/{id}")
+public User getUser(@ApiParam("User ID") @PathVariable Long id) {
+    return userService.findById(id);
+}
+```
+
+---
+
+## 🔍 **Retrieving Annotations at Runtime**
+
+```java
+public class AnnotationReflection {
+    public static void inspectClass(Class<?> clazz) {
+        // Get all annotations on the class
+        Annotation[] annotations = clazz.getAnnotations();
+
+        // Get specific annotation
+        if (clazz.isAnnotationPresent(MyAnnotation.class)) {
+            MyAnnotation ann = clazz.getAnnotation(MyAnnotation.class);
+            System.out.println(ann.value());
+        }
+
+        // Get annotations on methods
+        for (Method method : clazz.getDeclaredMethods()) {
+            if (method.isAnnotationPresent(Timed.class)) {
+                Timed timed = method.getAnnotation(Timed.class);
+                System.out.println(method.getName() + ": " + timed.unit());
+            }
+        }
+
+        // Get annotations on fields
+        for (Field field : clazz.getDeclaredFields()) {
+            NotNull notNull = field.getAnnotation(NotNull.class);
+            if (notNull != null) {
+                System.out.println(field.getName() + " cannot be null");
+            }
+        }
+    }
+}
+```
+
+---
+
+## 📝 **Best Practices Checklist**
+
+| Practice | Reason |
+| :--- | :--- |
+| ✅ Always specify `@Target` | Prevents misuse in wrong contexts |
+| ✅ Always specify `@Retention` | Clarifies processing time |
+| ✅ Use sensible defaults | Makes annotation easier to use |
+| ✅ Keep annotations focused | Single responsibility principle |
+| ✅ Prefix custom annotation names | Avoids conflicts (e.g., `@MyApp_`) |
+| ✅ Document annotation usage | Explain when/where to use |
+| ✅ Avoid long processing | Runtime annotations add overhead |
+
+---
+
+## 🎯 **Key Takeaways**
+
+1. **Use `@interface`** keyword to declare an annotation
+2. **Specify `@Target`** to define where it can be used
+3. **Specify `@Retention`** to control availability (SOURCE, CLASS, RUNTIME)
+4. **Elements are like methods** without parameters
+5. **Can have defaults** using `default` keyword
+6. **Process with reflection** for runtime annotations
+7. **Use annotation processors** for compile-time code generation
+
+Custom annotations are a powerful way to add metadata to your code, enabling frameworks like Spring,
+Hibernate, and JUnit to provide their magic without boilerplate code!
