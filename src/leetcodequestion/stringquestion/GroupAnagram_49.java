@@ -53,8 +53,8 @@ public class GroupAnagram_49 {
         for(String s: strs){
             int[] freq = new int[26];
 
-            for(char c : s.toCharArray()){
-                freq[c-'a']++;
+            for(char ch : s.toCharArray()){
+                freq[ch-'a']++;
             }
             System.out.println("s ---> " + s + " " + "freq  ---> " + Arrays.toString(freq));
             // convert frequency to string key

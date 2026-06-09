@@ -55,6 +55,9 @@ Abstraction → hiding implementation
 ❓ 4. Is immutable class encapsulated?
 
 👉 ✅ Yes (strongest form)
+An immutable class is a class whose objects cannot be modified after creation. Yes , Immutable classes are
+a strong example of encapsulation because they restrict direct acess and prvent modification of internal
+data by exposing only read methods
 
 ----------------------------------------------------------------------------------------------------
 

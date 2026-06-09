@@ -1,0 +1,342 @@
+How does `CompletableFuture` differ from `Future`?** How do you handle exceptions in a chain?
+## `CompletableFuture` vs `Future` in Java
+
+Both represent asynchronous computations, but `CompletableFuture` is dramatically more powerful and flexible.
+
+---
+
+## Core Differences Table
+
+| Aspect | `Future` (Java 5) | `CompletableFuture` (Java 8) |
+|--------|-------------------|-------------------------------|
+| **Manual completion** | No (only via `Runnable`/`Callable`) | Yes (`complete()`, `completeExceptionally()`) |
+| **Chaining** | No (blocking `get()` only) | Yes (thenApply, thenCompose, etc.) |
+| **Combining multiple futures** | Clumsy (manual `ExecutorService.invokeAll()`) | Rich combinators (`allOf()`, `anyOf()`, `thenCombine()`) |
+| **Exception handling** | Try-catch around `get()` | Dedicated methods (`exceptionally()`, `handle()`) |
+| **Async vs sync execution** | Fixed (executor decides) | Control per stage (`thenApply` vs `thenApplyAsync`) |
+| **Polling** | Required (`isDone()`) | Callback-based |
+| **Blocking operations** | `get()` blocks thread | Non-blocking by design |
+| **Functional programming** | No | Yes (fluent API) |
+
+---
+
+## `Future` Limitations (Why It's Insufficient)
+
+```java
+ExecutorService executor = Executors.newSingleThreadExecutor();
+
+// Submit task
+Future<String> future = executor.submit(() -> {
+    Thread.sleep(1000);
+    return "Result";
+});
+
+// Problems:
+// 1. Can't manually complete
+// 2. Can't chain: want to transform result? Need new Future
+// 3. Error handling: try-catch around blocking get()
+// 4. Combining: Complex with ExecutorService.invokeAll()
+String result = future.get(); // Blocks! Wastes thread
+```
+
+---
+
+## `CompletableFuture` Advantages
+
+### 1. Manual Completion
+```java
+CompletableFuture<String> future = new CompletableFuture<>();
+
+// Complete from another thread
+executor.submit(() -> {
+    Thread.sleep(1000);
+    future.complete("Done!");  // Manual completion
+});
+
+// Or complete exceptionally
+future.completeExceptionally(new RuntimeException("Failed"));
+
+// Or compute if not already completed
+future.completeAsync(() -> computeValue(), executor);
+```
+
+### 2. Chaining (The Big Win)
+```java
+CompletableFuture.supplyAsync(() -> fetchUserData())
+    .thenApply(data -> parseUserData(data))
+    .thenApply(parsed -> enrichWithProfile(parsed))
+    .thenAccept(result -> saveToDatabase(result))
+    .thenRun(() -> System.out.println("Complete!"));
+```
+
+### 3. Combining Multiple Futures
+
+```java
+CompletableFuture<String> future1 = CompletableFuture.supplyAsync(() -> "Hello");
+CompletableFuture<String> future2 = CompletableFuture.supplyAsync(() -> "World");
+
+// Combine two
+CompletableFuture<String> combined = future1.thenCombine(future2, (s1, s2) -> s1 + " " + s2);
+
+// Wait for all
+CompletableFuture<Void> all = CompletableFuture.allOf(future1, future2, future3);
+
+// First one wins
+CompletableFuture<Object> first = CompletableFuture.anyOf(future1, future2, future3);
+```
+
+---
+
+## Exception Handling in `CompletableFuture` Chains
+
+### Method 1: `exceptionally()` - Recover with default value
+
+```java
+CompletableFuture<Integer> future = CompletableFuture.supplyAsync(() -> {
+    if (true) throw new RuntimeException("Network error");
+    return 42;
+})
+.exceptionally(throwable -> {
+    System.out.println("Error: " + throwable.getMessage());
+    return 0;  // Fallback value
+});
+
+// Result: 0 (not exception)
+Integer result = future.join();
+```
+
+### Method 2: `handle()` - Handle both success and failure
+
+```java
+CompletableFuture<String> future = CompletableFuture.supplyAsync(() -> {
+    if (Math.random() > 0.5) throw new RuntimeException("Failed");
+    return "Success";
+})
+.handle((result, throwable) -> {
+    if (throwable != null) {
+        return "Error: " + throwable.getMessage();
+    }
+    return "Result: " + result;
+});
+```
+
+### Method 3: `whenComplete()` - Side-effect (doesn't transform)
+
+```java
+CompletableFuture<Integer> future = CompletableFuture.supplyAsync(() -> 42)
+.whenComplete((result, throwable) -> {
+    if (throwable != null) {
+        log.error("Failed!", throwable);
+    } else {
+        log.info("Succeeded with: {}", result);
+    }
+});
+// Still returns original result or throws original exception
+```
+
+---
+
+## Complete Exception Handling Example
+
+```java
+public class CompletableFutureExceptionDemo {
+    public static void main(String[] args) {
+
+        CompletableFuture<String> pipeline = CompletableFuture
+            .supplyAsync(() -> fetchFromApi())
+            .thenApply(data -> validateAndParse(data))
+            .thenApply(parsed -> transformData(parsed))
+            .thenApply(transformed -> saveToDatabase(transformed))
+
+            // Handle specific exceptions
+            .exceptionally(throwable -> {
+                if (throwable.getCause() instanceof TimeoutException) {
+                    return "Cached fallback data";
+                } else if (throwable.getCause() instanceof ValidationException) {
+                    return "Default valid data";
+                }
+                throw new RuntimeException("Unexpected", throwable);
+            })
+
+            // Log regardless
+            .whenComplete((result, throwable) -> {
+                if (throwable != null) {
+                    log.error("Chain failed", throwable);
+                } else {
+                    log.info("Chain completed with: {}", result);
+                }
+            });
+
+        // Execute
+        String result = pipeline.join();
+    }
+
+    static String fetchFromApi() {
+        // Simulate network call
+        return "raw-data";
+    }
+
+    static String validateAndParse(String data) {
+        if (data.isEmpty()) throw new ValidationException("Empty data");
+        return "parsed-" + data;
+    }
+
+    static String transformData(String parsed) {
+        return "transformed-" + parsed;
+    }
+
+    static String saveToDatabase(String data) {
+        return "saved-" + data;
+    }
+}
+```
+
+---
+
+## Exception Propagation Rules
+
+```java
+// Exception in one stage cancels downstream stages
+CompletableFuture.supplyAsync(() -> {
+    throw new RuntimeException("Error in stage 1");
+})
+.thenApply(result -> {  // NEVER EXECUTES
+    return result.toUpperCase();
+})
+.exceptionally(throwable -> {  // HANDLES error
+    return "Recovered";
+});
+
+// Result: "Recovered"
+```
+
+```java
+// Checked exceptions need wrapping
+CompletableFuture.supplyAsync(() -> {
+    try {
+        return riskyOperation(); // throws IOException
+    } catch (IOException e) {
+        throw new CompletionException(e);  // Wrap
+    }
+})
+.exceptionally(throwable -> {
+    // throwable.getCause() is the IOException
+    return "Fallback";
+});
+```
+
+---
+
+## Async vs Non-Async Methods
+
+| Method | Executor |
+|--------|----------|
+| `thenApply()` | Same thread as previous stage (or calling thread if not async) |
+| `thenApplyAsync()` | Default `ForkJoinPool.commonPool()` |
+| `thenApplyAsync(executor)` | Custom executor |
+
+```java
+ExecutorService customExecutor = Executors.newFixedThreadPool(10);
+
+CompletableFuture.supplyAsync(() -> fetchData(), customExecutor)
+    .thenApply(data -> transform(data))  // Runs in same thread as supplyAsync
+    .thenApplyAsync(enriched -> save(enriched))  // Runs in common pool
+    .thenApplyAsync(validated -> notify(validated), customExecutor); // Custom pool
+```
+
+---
+
+## Key Patterns
+
+### Pattern 1: Timeout with fallback
+```java
+CompletableFuture<String> future = CompletableFuture
+    .supplyAsync(() -> slowApiCall())
+    .completeOnTimeout("Default value", 1, TimeUnit.SECONDS)
+    .exceptionally(throwable -> "Timeout fallback");
+```
+
+### Pattern 2: Retry on failure
+```java
+public <T> CompletableFuture<T> retry(
+    Supplier<CompletableFuture<T>> action,
+    int maxRetries
+) {
+    return action.get()
+        .exceptionally(throwable -> {
+            if (maxRetries > 0) {
+                return retry(action, maxRetries - 1).join();
+            }
+            throw new RuntimeException("Failed after retries", throwable);
+        });
+}
+```
+
+### Pattern 3: Log specific stage failures
+```java
+CompletableFuture<String> future = fetchData()
+    .thenApply(this::transform)
+    .whenComplete((r, t) -> {
+        if (t != null) log.error("Transform failed", t);
+    })
+    .thenApply(this::validate)
+    .whenComplete((r, t) -> {
+        if (t != null) log.error("Validation failed", t);
+    });
+```
+
+---
+
+## Performance Considerations
+
+| Feature | `Future` | `CompletableFuture` |
+|---------|----------|---------------------|
+| Memory overhead | Low | Higher (stage objects) |
+| Stack depth | Shallow | Deep chains possible |
+| Thread usage | Blocks threads | Async (non-blocking) |
+| Best for | Simple single tasks | Complex pipelines |
+
+---
+
+## When to Use Which
+
+### Use `Future` when:
+- Simple single async operation
+- Need only basic `get()` with timeout
+- Working with legacy code
+- Minimal dependencies required
+
+### Use `CompletableFuture` when:
+- **Chaining operations** (this is the primary use case)
+- Combining multiple async results
+- Need non-blocking callbacks
+- Complex error recovery strategies
+- Building reactive/async pipelines
+- Manual completion scenarios (adapters to callbacks)
+
+---
+
+## Summary
+
+**`Future`** = Promise of a result (passive, blocking, limited)
+
+**`CompletableFuture`** = Promise you can complete + rich functional composition
+
+```java
+// Future: One-way street
+Future<String> f = executor.submit(() -> "Hello");
+String result = f.get();  // Block and pray
+
+// CompletableFuture: Highway with exits
+CompletableFuture.supplyAsync(() -> "Hello")
+    .thenApply(String::toUpperCase)
+    .thenCombine(CompletableFuture.supplyAsync(() -> "World"), (h, w) -> h + " " + w)
+    .exceptionally(t -> "ERROR: " + t.getMessage())
+    .thenAccept(System.out::println);
+```
+
+**Exception handling hierarchy:**
+- `exceptionally()` → recover with default value
+- `handle()` → transform both success and failure paths
+- `whenComplete()` → side-effect (logging, metrics)
+- Chain them for comprehensive error handling!

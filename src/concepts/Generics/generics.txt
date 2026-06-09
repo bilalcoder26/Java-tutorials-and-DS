@@ -42,7 +42,6 @@ No explicit type casting
 Compile-time safety
 
 
-
 ----------------------------------------------------------------------------------------------------
 
 3. Syntax of Generics

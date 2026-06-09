@@ -114,7 +114,6 @@ your object may not work correctly in HashMaps or HashSets."**
 
 ## Example of a correct equals() method (short):
 
-```java
 public boolean equals(Object obj) {
     if (this == obj) return true;           // same object
     if (obj == null) return false;           // null check
@@ -124,7 +123,6 @@ public boolean equals(Object obj) {
     return this.age == other.age &&
            this.name.equals(other.name);
 }
-```
 
 ## Short answer for interview (easiest to remember):
 
@@ -261,7 +259,8 @@ Here are a few **tricky things about interfaces** in simple words with examples:
 ### 1. **Interface variables are always public, static, and final**
 
 **Answer:**
-> "Any variable declared in an interface is automatically `public`, `static`, and `final`. That means it is a constant and cannot be changed."
+> "Any variable declared in an interface is automatically `public`, `static`, and `final`.
+That means it is a constant and cannot be changed."
 
 **Example:**
 
@@ -324,7 +323,6 @@ These belong to the interface, not to the implementing class."
  and specify which one to use or provide its own."
 
 **Example:**
-> ```java
 > interface A { default void show() { System.out.println("A"); } }
 > interface B { default void show() { System.out.println("B"); } }
 >

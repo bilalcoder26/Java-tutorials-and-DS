@@ -1,0 +1,364 @@
+Future vs CompletableFuture
+
+Ye Java 8+ interview ka bahut important question hai, especially backend/Spring Boot interviews me.
+
+# Future vs CompletableFuture
+
+## 1. Future (Java 5)
+
+`Future` asynchronous task ka result represent karta hai.
+
+Example:
+
+```java
+ExecutorService executor = Executors.newFixedThreadPool(2);
+
+Future<String> future = executor.submit(() -> {
+    Thread.sleep(2000);
+    return "Hello";
+});
+
+System.out.println(future.get());
+```
+
+Output after 2 seconds:
+
+```text
+Hello
+```
+
+### Problems with Future
+
+#### 1. Blocking
+
+```java
+future.get();
+```
+
+Current thread block ho jata hai jab tak result na aa jaye.
+
+```text
+Main Thread
+     |
+     |---- waiting -----
+     |
+Result
+```
+
+---
+
+#### 2. No Chaining
+
+Future ke saath ye nahi kar sakte:
+
+```java
+result1
+   ↓
+result2
+   ↓
+result3
+```
+
+Har step manually handle karna padta hai.
+
+---
+
+#### 3. Poor Exception Handling
+
+```java
+try {
+    future.get();
+}
+catch(Exception e) {
+}
+```
+
+Bas itna hi.
+
+---
+
+#### 4. Multiple Futures Combine Karna Difficult
+
+```java
+Future<A>
+Future<B>
+Future<C>
+```
+
+Inhe combine karna cumbersome hai.
+
+---
+
+# CompletableFuture (Java 8)
+
+`CompletableFuture` implements `Future` and provides additional features.
+
+```java
+CompletableFuture<String> future =
+        CompletableFuture.supplyAsync(() -> "Hello");
+```
+
+---
+
+# Major Advantages
+
+## 1. Non-Blocking
+
+```java
+CompletableFuture<String> future =
+    CompletableFuture.supplyAsync(() -> "Hello");
+```
+
+Main thread continue kar sakta hai.
+
+---
+
+## 2. Chaining
+
+```java
+CompletableFuture.supplyAsync(() -> "Bilal")
+        .thenApply(name -> name.toUpperCase())
+        .thenApply(name -> "Hello " + name)
+        .thenAccept(System.out::println);
+```
+
+Flow:
+
+```text
+Bilal
+   ↓
+BILAL
+   ↓
+Hello BILAL
+```
+
+---
+
+## 3. Combining Multiple Tasks
+
+### thenCombine()
+
+```java
+CompletableFuture<String> first =
+        CompletableFuture.supplyAsync(() -> "Hello");
+
+CompletableFuture<String> second =
+        CompletableFuture.supplyAsync(() -> "Bilal");
+
+first.thenCombine(second,
+        (a,b) -> a + " " + b)
+      .thenAccept(System.out::println);
+```
+
+Output:
+
+```text
+Hello Bilal
+```
+
+---
+
+## 4. Wait for All Tasks
+
+```java
+CompletableFuture.allOf(f1, f2, f3).join();
+```
+
+Waits for all futures.
+
+---
+
+## 5. Wait for Any Task
+
+```java
+CompletableFuture.anyOf(f1, f2, f3);
+```
+
+Returns first completed future.
+
+---
+
+# Future vs CompletableFuture
+
+| Feature                 | Future  | CompletableFuture |
+| ----------------------- | ------- | ----------------- |
+| Async Execution         | ✅       | ✅                 |
+| Non-blocking Processing | ❌       | ✅                 |
+| Chaining                | ❌       | ✅                 |
+| Combine Futures         | ❌       | ✅                 |
+| Exception Handling      | Limited | Rich              |
+| Functional Style        | ❌       | ✅                 |
+| Completion Callback     | ❌       | ✅                 |
+
+---
+
+# Exception Handling in CompletableFuture
+
+Interview me sabse zyada yahi poocha jata hai.
+
+Suppose:
+
+```java
+CompletableFuture<Integer> future =
+        CompletableFuture.supplyAsync(() -> {
+            return 10 / 0;
+        });
+```
+
+Exception:
+
+```text
+ArithmeticException
+```
+
+---
+
+# 1. exceptionally()
+
+Exception aaye to fallback value return karo.
+
+```java
+CompletableFuture<Integer> future =
+    CompletableFuture.supplyAsync(() -> 10 / 0)
+                     .exceptionally(ex -> {
+                         System.out.println(ex);
+                         return 0;
+                     });
+
+System.out.println(future.join());
+```
+
+Output:
+
+```text
+0
+```
+
+---
+
+# 2. handle()
+
+Success aur failure dono cases handle karta hai.
+
+```java
+CompletableFuture<Integer> future =
+    CompletableFuture.supplyAsync(() -> 10 / 0)
+                     .handle((result, ex) -> {
+                         if(ex != null)
+                             return 0;
+
+                         return result;
+                     });
+```
+
+Parameters:
+
+```text
+result = successful result
+ex     = exception
+```
+
+---
+
+# 3. whenComplete()
+
+Logging/cleanup ke liye.
+
+```java
+CompletableFuture.supplyAsync(() -> 10 / 0)
+        .whenComplete((result, ex) -> {
+
+            if(ex != null)
+                System.out.println("Error: " + ex);
+
+            System.out.println("Completed");
+        });
+```
+
+Important:
+
+```text
+whenComplete()
+does NOT recover exception
+```
+
+It only observes it.
+
+---
+
+# Exception Handling in a Chain
+
+Example:
+
+```java
+CompletableFuture.supplyAsync(() -> "100")
+        .thenApply(Integer::parseInt)
+        .thenApply(num -> num / 0)
+        .exceptionally(ex -> {
+            System.out.println("Handled");
+            return 0;
+        })
+        .thenAccept(System.out::println);
+```
+
+Flow:
+
+```text
+100
+ ↓
+parseInt
+ ↓
+10/0
+ ↓
+Exception
+ ↓
+exceptionally()
+ ↓
+0
+```
+
+Output:
+
+```text
+Handled
+0
+```
+
+---
+
+# Best Practice
+
+For production code:
+
+```java
+CompletableFuture.supplyAsync(service::fetchData)
+        .thenApply(this::transform)
+        .exceptionally(ex -> {
+            log.error("Failure", ex);
+            return defaultValue;
+        });
+```
+
+OR
+
+```java
+CompletableFuture.supplyAsync(service::fetchData)
+        .handle((result, ex) -> {
+            if(ex != null) {
+                log.error("Failure", ex);
+                return defaultValue;
+            }
+            return result;
+        });
+```
+
+---
+
+# Interview Answer (Short)
+
+**`Future` provides a way to retrieve the result of an asynchronous computation, but it is blocking (`get()`),
+cannot be chained, and has limited exception handling. `CompletableFuture` extends `Future` and supports
+non-blocking asynchronous pipelines, chaining (`thenApply`, `thenCompose`), combining multiple futures
+(`allOf`, `thenCombine`), and rich exception handling. Exceptions in a chain can be handled using
+`exceptionally()` for fallback values, `handle()` for processing both success and failure cases, and `whenComplete()`
+for logging or cleanup without recovering from the exception.**

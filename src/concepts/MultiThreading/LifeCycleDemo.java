@@ -1,4 +1,4 @@
-package multiThreading;
+package concepts.MultiThreading;
 
 public class LifeCycleDemo extends  Thread{
     @Override

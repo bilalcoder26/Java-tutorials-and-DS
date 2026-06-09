@@ -7,12 +7,11 @@ import java.util.Set;
 
 /*
 Example 1:
-
 Input: allowed = "ab", words = ["ad","bd","aaab","baa","badab"]
 Output: 2
 Explanation: Strings "aaab" and "baa" are consistent since they only contain characters 'a' and 'b'.
-Example 2:
 
+Example 2:
 Input: allowed = "abc", words = ["a","b","c","ab","ac","bc","abc"]
 Output: 7
 Explanation: All strings are consistent.
@@ -31,7 +30,7 @@ public class countConsistentString_1684 {
             set.add(c);
         }
 
-//        System.out.println(set);
+        System.out.println(set);
 
         for(String word : words){
             boolean isValid = true;
@@ -53,15 +52,15 @@ public class countConsistentString_1684 {
     static int countConsistentStringOptimized(String allowed, String[] words){
         boolean[] allowedArr = new boolean[26];
 
-        for(char c : allowed.toCharArray()){
-            allowedArr[c-'a'] = true;
+        for(char ch : allowed.toCharArray()){
+            allowedArr[ch-'a'] = true;
         }
         int count =0;
         for(String word : words){
             boolean isValid = true;
 
-            for (char c: word.toCharArray()){
-                if(!allowedArr[c-'a']){
+            for (char ch: word.toCharArray()){
+                if(!allowedArr[ch-'a']){
                     isValid = false;
                     break;
                 }
