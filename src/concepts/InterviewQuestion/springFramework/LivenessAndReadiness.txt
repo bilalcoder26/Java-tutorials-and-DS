@@ -1,0 +1,346 @@
+*What is the difference between `Liveness` and `Readiness` probes** in a Spring Boot application?
+
+## 1. Liveness aur Readiness Probes Kya Hain?
+
+Ye concepts mostly **Kubernetes** aur cloud deployments me use hote hain.
+Jab Spring Boot application container me run karti hai, Kubernetes ko do questions ke answers chahiye:
+
+### Question 1
+
+Application zinda hai?
+
+Ye answer deta hai:
+
+Liveness Probe
+
+---
+
+### Question 2
+
+Application traffic handle karne ke liye ready hai?
+
+Ye answer deta hai:
+
+Readiness Probe
+
+---
+
+## 2. Problem Kyu Solve Karte Hain?
+
+Suppose application start ho gayi.
+
+Lekin:
+
+* Database connection abhi establish nahi hua
+* Cache warm-up chal raha hai
+* External service connect nahi hui
+
+Agar Kubernetes requests bhejna start kar de to users ko errors milenge.
+
+Readiness probe is problem ko solve karti hai.
+
+---
+
+Dusri taraf:
+
+Application hang ho gayi.
+
+Infinite Loop
+Deadlock
+Memory Issue
+
+Application process chal rahi hai lekin response nahi de rahi.
+
+Liveness probe detect karegi aur container restart kar degi.
+
+---
+
+## 3. Real World Example
+
+Restaurant Example 🍽️
+
+### Liveness
+
+Question:
+
+Restaurant building abhi bhi exist karti hai?
+
+Agar building hi nahi hai:
+
+Rebuild / Restart
+
+---
+
+### Readiness
+
+Question:
+
+Kya restaurant customers serve karne ke liye ready hai?
+
+Ho sakta hai:
+
+Chef abhi nahi aaya
+Kitchen setup ho raha hai
+Ingredients arrange ho rahe hain
+
+Restaurant zinda hai but ready nahi hai.
+
+---
+
+## 4. Liveness Probe
+
+Liveness ka purpose:
+
+Check whether application is alive.
+
+Kubernetes periodically check karta hai:
+
+GET /actuator/health/liveness
+
+Response:
+
+{
+  "status":"UP"
+}
+
+Means:
+
+Application Alive
+
+---
+
+Agar response:
+
+{
+  "status":"DOWN"
+}
+
+To Kubernetes sochega:
+
+Application unhealthy hai
+
+Aur container restart kar dega.
+
+---
+
+## 5. Readiness Probe
+
+Readiness ka purpose:
+
+Check whether application can serve requests.
+
+Endpoint:
+
+GET /actuator/health/readiness
+
+Response:
+
+{
+  "status":"UP"
+}
+
+Meaning:
+
+Ready to receive traffic
+
+---
+
+Agar:
+
+{
+  "status":"OUT_OF_SERVICE"
+}
+
+To Kubernetes:
+
+Traffic stop kar dega
+But container restart nahi karega
+
+Important difference.
+
+---
+
+## 6. Internal Working
+
+### Application Startup
+
+Spring Boot Starts
+        ↓
+JVM Started
+        ↓
+Beans Created
+        ↓
+Database Connecting
+        ↓
+Cache Loading
+        ↓
+Application Ready
+
+---
+
+### During Startup
+
+Liveness = UP
+Readiness = DOWN
+
+Why?
+
+Application process alive hai.
+
+Lekin traffic lene ke liye ready nahi hai.
+
+---
+
+### Startup Complete
+
+Liveness = UP
+Readiness = UP
+
+Ab requests serve ho sakti hain.
+
+---
+
+## 7. Kubernetes Behavior
+
+### Liveness Fails
+
+Application Hung
+       ↓
+Liveness DOWN
+       ↓
+Kubernetes Restarts Pod
+
+---
+
+Flow:
+
+Liveness Failed
+       ↓
+Container Restart
+
+---
+
+### Readiness Fails
+
+Database Down
+       ↓
+Readiness DOWN
+       ↓
+Remove Pod From Load Balancer
+
+---
+
+Flow:
+
+Readiness Failed
+       ↓
+No New Traffic
+       ↓
+No Restart
+
+---
+
+## 8. Spring Boot Actuator Support
+
+Dependency:
+
+<dependency>
+    <groupId>org.springframework.boot</groupId>
+    <artifactId>
+        spring-boot-starter-actuator
+    </artifactId>
+</dependency>
+
+---
+
+Enable probes:
+
+management.endpoint.health.probes.enabled=true
+
+---
+
+Endpoints:
+
+/actuator/health/liveness
+
+/actuator/health/readiness
+
+---
+
+Overall health:
+
+/actuator/health
+
+---
+
+## 9. Example Scenario
+
+### Case 1: Database Down During Startup
+
+Application Started
+Database Connection Failed
+
+Status:
+
+Liveness = UP
+Readiness = DOWN
+
+Result:
+
+Pod Not Added To Load Balancer
+
+Users protected from errors.
+
+---
+
+### Case 2: Deadlock
+
+Suppose:
+
+All Request Threads Blocked
+
+Application effectively frozen.
+
+Status:
+
+Liveness = DOWN
+
+Result:
+
+Kubernetes Restarts Pod
+
+---
+
+## 10. Quick Comparison
+
+| Feature           | Liveness Probe            | Readiness Probe                          |
+| ----------------- | ------------------------- | ---------------------------------------- |
+| Purpose           | Check if app is alive     | Check if app can serve traffic           |
+| Failure Action    | Restart container         | Stop routing traffic                     |
+| During Startup    | Usually UP                | Often DOWN initially                     |
+| Used For          | Deadlocks, hangs, crashes | DB unavailable, dependencies unavailable |
+| Kubernetes Action | Restart Pod               | Remove Pod from Service                  |
+
+---
+
+## 11. Important Interview Points
+
+* Liveness checks whether the application is running.
+* Readiness checks whether the application is ready to serve requests.
+* Liveness failure causes Kubernetes to restart the container.
+* Readiness failure removes the pod from load balancing but does not restart it.
+* During startup, liveness may be UP while readiness remains DOWN.
+* Spring Boot Actuator provides dedicated liveness and readiness endpoints.
+* These probes are essential for Kubernetes-based deployments.
+
+---
+
+## 12. Interview Answer (English)
+
+**"Liveness and Readiness probes are health-check mechanisms commonly used in Kubernetes deployments.
+A Liveness probe determines whether the application is still running correctly. If the liveness check fails,
+Kubernetes assumes the application is stuck or unhealthy and restarts the container. A Readiness probe determines
+whether the application is ready to accept traffic. If the readiness check fails, Kubernetes stops routing requests
+to the pod but does not restart it. In Spring Boot, Actuator provides dedicated endpoints
+such as `/actuator/health/liveness` and `/actuator/health/readiness` to support these checks. Liveness
+focuses on application survival, while readiness focuses on traffic availability."**

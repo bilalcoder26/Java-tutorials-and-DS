@@ -1,0 +1,361 @@
+**How do you use Spring Profiles for environment-specific configurations?**
+
+## 1. Spring Profiles Kya Hai?
+
+Spring Profiles ka use different environments ke liye alag-alag configurations load karne ke liye hota hai.
+
+Generally application ke multiple environments hote hain:
+
+* Development (dev)
+* Testing (test)
+* Staging
+* Production (prod)
+
+Har environment ki configuration alag hoti hai.
+
+Example:
+
+
+Development Database
+    ↓
+localhost:3306
+
+Production Database
+    ↓
+prod-db.company.com
+
+Agar har environment ke liye code change karna pade to bahut problem hogi.
+
+Spring Profiles automatically correct configuration load kar deta hai.
+
+---
+
+## 2. Problem Kyu Solve Karta Hai?
+
+Suppose aapke paas 3 environments hain:
+
+### Development
+
+Database = localhost
+Logging = DEBUG
+
+### Testing
+
+Database = test-db
+Logging = INFO
+
+### Production
+
+Database = production-db
+Logging = ERROR
+
+Without Profiles:
+
+if(environment.equals("dev")) {
+   ...
+}
+
+Har jagah conditions likhni padengi.
+
+Spring Profiles ye complexity remove kar deta hai.
+
+---
+
+## 3. Real World Example
+
+Imagine karo aapke paas 3 SIM cards hain:
+
+Office SIM
+Personal SIM
+Travel SIM
+
+Phone me ek time par sirf active SIM use karte ho.
+
+Similarly:
+
+dev Profile
+test Profile
+prod Profile
+
+Ek time par active profile ke according configuration load hoti hai.
+
+---
+
+## 4. Profile-Specific Configuration Files
+
+### Default File
+
+application.yml
+
+### Development
+
+application-dev.yml
+
+### Testing
+
+application-test.yml
+
+### Production
+
+application-prod.yml
+
+---
+
+### application-dev.yml
+
+spring:
+  datasource:
+    url: jdbc:mysql://localhost:3306/devdb
+
+logging:
+  level:
+    root: DEBUG
+
+---
+
+### application-prod.yml
+
+spring:
+  datasource:
+    url: jdbc:mysql://prod-db:3306/proddb
+
+logging:
+  level:
+    root: ERROR
+
+---
+
+## 5. Active Profile Kaise Set Karte Hain?
+
+### application.yml
+
+spring:
+  profiles:
+    active: dev
+
+Application start hote hi:
+
+application.yml
++
+application-dev.yml
+
+load ho jayenge.
+
+---
+
+### Command Line
+
+Production me commonly:
+
+java -jar app.jar \
+--spring.profiles.active=prod
+
+---
+
+### Environment Variable
+
+SPRING_PROFILES_ACTIVE=prod
+
+Docker aur Kubernetes me ye bahut common hai.
+
+---
+
+## 6. Using `@Profile` Annotation
+
+Kabhi-kabhi specific beans sirf particular environment me create karni hoti hain.
+
+### Dev Bean
+
+@Configuration
+@Profile("dev")
+public class DevConfig {
+
+    @Bean
+    public String environment() {
+        return "Development";
+    }
+}
+
+---
+
+### Prod Bean
+
+@Configuration
+@Profile("prod")
+public class ProdConfig {
+
+    @Bean
+    public String environment() {
+        return "Production";
+    }
+}
+
+---
+
+### Runtime
+
+Agar active profile:
+
+prod
+
+To sirf:
+
+ProdConfig
+
+load hoga.
+
+---
+
+## 7. Multiple Profiles
+
+Ek se zyada profiles bhi activate kar sakte hain.
+
+spring:
+  profiles:
+    active: dev,security
+
+Spring dono profiles ki configuration load karega.
+
+---
+
+## 8. Profile Expressions
+
+### Multiple Profiles
+
+@Profile({"dev","test"})
+
+Bean create hogi agar:
+
+dev active
+OR
+test active
+
+---
+
+### NOT Operator
+
+@Profile("!prod")
+
+Bean create hogi agar:
+
+Production nahi hai
+
+---
+
+## 9. Internal Working
+
+Application startup ke time:
+
+Spring Boot Starts
+         ↓
+Read spring.profiles.active
+         ↓
+Identify Active Profile
+         ↓
+Load Matching Config Files
+         ↓
+Load Matching Beans
+         ↓
+Application Ready
+
+Example:
+
+Active Profile = prod
+
+Spring load karega:
+
+application.yml
+application-prod.yml
+@Profile("prod") Beans
+
+Ignore karega:
+
+application-dev.yml
+application-test.yml
+@Profile("dev")
+
+---
+
+## 10. Common Production Setup
+
+### Local Development
+
+SPRING_PROFILES_ACTIVE=dev
+
+### QA Environment
+
+SPRING_PROFILES_ACTIVE=test
+
+### Production
+
+SPRING_PROFILES_ACTIVE=prod
+
+Is tarah same application artifact har environment me deploy kiya ja sakta hai.
+
+Same JAR
+Different Profile
+Different Configuration
+
+---
+
+## 11. Best Practices
+
+### Good
+
+application.yml
+application-dev.yml
+application-test.yml
+application-prod.yml
+
+---
+
+### Avoid
+
+if(prod) {
+   ...
+}
+else {
+   ...
+}
+
+Business code me environment checks avoid karo.
+
+---
+
+### Never Store Secrets
+
+Production passwords directly files me mat rakho.
+
+Use:
+
+* Environment Variables
+* Secret Manager
+* Vault
+
+Jaise:
+
+HashiCorp Vault
+
+---
+
+## 12. Important Interview Points
+
+* Spring Profiles allow environment-specific configurations.
+* Active profile is selected using `spring.profiles.active`.
+* Spring loads profile-specific property files automatically.
+* `@Profile` controls bean creation based on active profiles.
+* Multiple profiles can be active simultaneously.
+* Profiles help separate development, testing, and production configurations.
+* Same application artifact can run in multiple environments using different profiles.
+* Profiles reduce hardcoded environment-specific logic in code.
+
+---
+
+## 13. Interview Answer (English)
+
+**"Spring Profiles provide a way to define environment-specific configurations in a Spring Boot application.
+Different property files such as `application-dev.yml`, `application-test.yml`, and `application-prod.yml`
+can be created for different environments. The active profile is selected using the `spring.profiles.active`
+property, environment variables, or command-line arguments. Spring can also conditionally create beans using the
+`@Profile` annotation. This approach allows the same application artifact to be deployed across development,
+testing, and production environments while using different configurations and resources."**

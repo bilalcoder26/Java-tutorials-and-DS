@@ -1,0 +1,447 @@
+19. **Explain the Bean Lifecycle.** What are `BeanPostProcessors`?
+# Bean Lifecycle in Spring
+
+The **Bean Lifecycle** is the sequence of steps a Spring bean goes through from creation to destruction
+inside the Spring IoC Container.
+
+Understanding the lifecycle is important because many Spring features such as:
+
+* AOP
+* `@Autowired`
+* `@Transactional`
+* `@PostConstruct`
+* `@PreDestroy`
+* Proxies
+
+are implemented during different phases of the bean lifecycle.
+
+---
+
+# Complete Bean Lifecycle
+
+1. Bean Definition Loaded
+2. Bean Instantiated
+3. Dependencies Injected
+4. Aware Callbacks
+5. BeanPostProcessor (Before Initialization)
+6. Initialization Methods
+7. BeanPostProcessor (After Initialization)
+8. Bean Ready for Use
+9. Container Shutdown
+10. Destruction Methods
+
+---
+
+# Example Bean
+
+@Component
+public class UserService {
+
+    public UserService() {
+        System.out.println("Constructor Called");
+    }
+
+    @PostConstruct
+    public void init() {
+        System.out.println("Post Construct");
+    }
+
+    @PreDestroy
+    public void destroy() {
+        System.out.println("Pre Destroy");
+    }
+}
+
+---
+
+# 1. Bean Definition Loading
+
+Spring scans classes or reads configuration files.
+
+@Component
+public class UserService {
+}
+
+Spring creates a **BeanDefinition** object containing metadata:
+
+Bean Name
+Bean Type
+Scope
+Dependencies
+Lifecycle Methods
+
+---
+
+# 2. Bean Instantiation
+
+Spring creates the object using reflection.
+
+new UserService();
+
+Constructor executes:
+
+Constructor Called
+
+---
+
+# 3. Dependency Injection
+
+Spring injects dependencies.
+
+@Service
+public class UserService {
+
+    @Autowired
+    private UserRepository repository;
+}
+
+Internally:
+
+userService.setRepository(repository);
+
+or constructor injection.
+
+At this point the bean exists but is not fully initialized.
+
+---
+
+# 4. Aware Interfaces
+
+If the bean implements an "Aware" interface, Spring provides container information.
+
+Example:
+
+@Component
+public class UserService implements BeanNameAware {
+
+    @Override
+    public void setBeanName(String name) {
+        System.out.println(name);
+    }
+}
+```
+
+Common aware interfaces:
+
+* `BeanNameAware`
+* `BeanFactoryAware`
+* `ApplicationContextAware`
+* `EnvironmentAware`
+
+Example:
+
+@Component
+public class UserService
+        implements ApplicationContextAware {
+
+    @Override
+    public void setApplicationContext(
+            ApplicationContext context) {
+    }
+}
+
+---
+
+# 5. BeanPostProcessor Before Initialization
+
+Spring executes:
+
+postProcessBeforeInitialization()
+
+on all registered `BeanPostProcessor`s.
+
+bean =
+   beanPostProcessor
+      .postProcessBeforeInitialization(bean);
+```
+
+This happens **before** initialization methods.
+
+---
+
+# 6. Initialization Phase
+
+Spring invokes initialization callbacks.
+
+### Option 1: @PostConstruct
+
+@PostConstruct
+public void init() {
+}
+
+### Option 2: InitializingBean
+
+public class UserService
+        implements InitializingBean {
+
+    @Override
+    public void afterPropertiesSet() {
+    }
+}
+
+### Option 3: initMethod
+
+@Bean(initMethod = "initialize")
+public UserService userService() {
+    return new UserService();
+}
+
+---
+
+# 7. BeanPostProcessor After Initialization
+
+Spring executes:
+
+postProcessAfterInitialization()
+
+bean =
+    beanPostProcessor
+      .postProcessAfterInitialization(bean);
+
+This is one of the most important lifecycle phases.
+
+It allows Spring to:
+
+* Wrap beans with proxies
+* Apply AOP
+* Add transactions
+* Add security
+
+---
+
+# 8. Bean Ready for Use
+
+The bean is now placed in the container and can be injected elsewhere.
+
+@Autowired
+private UserService userService;
+
+---
+
+# 9. Container Shutdown
+
+When the application stops:
+
+context.close();
+
+Spring begins bean destruction.
+
+---
+
+# 10. Destruction Phase
+
+### @PreDestroy
+
+@PreDestroy
+public void cleanup() {
+}
+
+### DisposableBean
+
+public class UserService
+        implements DisposableBean {
+
+    @Override
+    public void destroy() {
+    }
+}
+
+### destroyMethod
+
+@Bean(destroyMethod = "cleanup")
+
+---
+
+# Lifecycle Diagram
+
+Bean Definition
+      |
+      v
+Instantiation
+      |
+      v
+Dependency Injection
+      |
+      v
+Aware Interfaces
+      |
+      v
+BeanPostProcessor Before Init
+      |
+      v
+@PostConstruct
+afterPropertiesSet()
+initMethod()
+      |
+      v
+BeanPostProcessor After Init
+      |
+      v
+Bean Ready
+      |
+      v
+@PreDestroy
+destroy()
+destroyMethod()
+
+---
+
+# What is a BeanPostProcessor?
+
+A **BeanPostProcessor (BPP)** is a Spring extension point that allows custom logic to run before and
+after bean initialization.
+
+Interface:
+
+public interface BeanPostProcessor {
+
+    Object postProcessBeforeInitialization(
+            Object bean,
+            String beanName);
+
+    Object postProcessAfterInitialization(
+            Object bean,
+            String beanName);
+}
+
+Spring automatically executes these methods for every bean.
+
+---
+
+# Custom BeanPostProcessor Example
+
+@Component
+public class LoggingBeanPostProcessor
+        implements BeanPostProcessor {
+
+    @Override
+    public Object postProcessBeforeInitialization(
+            Object bean,
+            String beanName) {
+
+        System.out.println(
+            "Before Init: " + beanName);
+
+        return bean;
+    }
+
+    @Override
+    public Object postProcessAfterInitialization(
+            Object bean,
+            String beanName) {
+
+        System.out.println(
+            "After Init: " + beanName);
+
+        return bean;
+    }
+}
+```
+
+Output:
+
+Before Init: userService
+After Init: userService
+
+---
+
+# Why Are BeanPostProcessors Important?
+
+Many core Spring features are implemented using them.
+
+Examples:
+
+| Feature          | Uses BeanPostProcessor |
+| ---------------- | ---------------------- |
+| `@Autowired`     | ✅                      |
+| `@PostConstruct` | ✅                      |
+| `@Transactional` | ✅                      |
+| AOP              | ✅                      |
+| `@Async`         | ✅                      |
+| `@Cacheable`     | ✅                      |
+| Security Proxies | ✅                      |
+
+---
+
+# How @Transactional Uses BeanPostProcessor
+
+Suppose:
+
+@Service
+public class PaymentService {
+
+    @Transactional
+    public void process() {
+    }
+}
+
+Spring's transaction-related `BeanPostProcessor` detects:
+
+@Transactional
+
+and replaces the bean with a proxy.
+
+Conceptually:
+
+Original Bean
+      |
+      v
+Transaction BeanPostProcessor
+      |
+      v
+Proxy Bean
+
+Now every method call passes through:
+
+Client
+   |
+   v
+Proxy
+   |
+ Begin Transaction
+   |
+ Target Method
+   |
+ Commit/Rollback
+
+---
+
+# Common Built-in BeanPostProcessors
+
+### AutowiredAnnotationBeanPostProcessor
+
+Processes:
+
+@Autowired
+
+---
+
+### CommonAnnotationBeanPostProcessor
+
+Processes:
+
+@PostConstruct
+@PreDestroy
+@Resource
+
+---
+
+### AnnotationAwareAspectJAutoProxyCreator
+
+Creates AOP proxies.
+
+Processes:
+
+@Aspect
+@Transactional
+
+---
+
+# Interview Answer (Short Version)
+
+> The Spring Bean Lifecycle consists of bean definition loading, instantiation, dependency injection,
+aware callbacks, `BeanPostProcessor` execution, initialization (`@PostConstruct`, `afterPropertiesSet`,
+custom init methods), usage, and destruction (`@PreDestroy`, `destroy`). A `BeanPostProcessor` is a Spring
+extension point that allows custom logic before and after bean initialization.
+ It is heavily used internally by Spring to implement features such as dependency injection, AOP,
+  `@Transactional`, `@Async`, caching, and proxy creation.

@@ -1,0 +1,300 @@
+
+# 23. What is the "Context Hierarchy" in Spring? (Parent Context vs Child Context)
+
+## 1. Context Kya Hai?
+
+Spring me **ApplicationContext** ek container hota hai jo beans ko create, manage aur inject karta hai.
+Normally hum ek hi ApplicationContext use karte hain, lekin bade applications me multiple contexts ho sakte hain.
+
+In contexts ke beech parent-child relationship banayi ja sakti hai jise **Context Hierarchy** kehte hain.
+
+Parent Context
+       ↑
+       |
+Child Context
+
+---
+
+## 2. Problem Kyu Solve Karta Hai?
+
+Socho ek large application hai jisme:
+
+* Common Services
+* Security
+* Database Configuration
+* Multiple Modules
+
+Agar sab kuch ek hi context me rakhenge to application tightly coupled ho jayegi.
+
+Spring Context Hierarchy allow karta hai:
+
+* Common beans parent me rakho
+* Module-specific beans child me rakho
+* Reusability badhao
+* Separation of concerns maintain karo
+
+---
+
+## 3. Real World Example (Hinglish)
+
+Ek company imagine karo.
+
+### Head Office (Parent)
+
+Contains:
+
+* HR Department
+* Finance Department
+* IT Policies
+
+Ye sab branches use kar sakti hain.
+
+### Delhi Branch (Child)
+
+Contains:
+
+* Local Staff
+* Local Managers
+
+Delhi branch Head Office ke resources use kar sakti hai.
+
+### Mumbai Branch (Child)
+
+Contains:
+
+* Mumbai Staff
+* Mumbai Managers
+
+Mumbai bhi Head Office ke resources use kar sakti hai.
+
+Head Office
+   |
+   +---- Delhi Branch
+   |
+   +---- Mumbai Branch
+
+Exactly isi tarah Spring Context Hierarchy kaam karti hai.
+
+---
+
+## 4. Parent Context vs Child Context
+
+### Parent Context
+
+Contains common/shared beans.
+
+Example:
+
+@Bean
+public DatabaseService databaseService() {
+    return new DatabaseService();
+}
+
+### Child Context
+
+Contains module-specific beans.
+
+Example:
+
+@Bean
+public UserController userController() {
+    return new UserController();
+}
+
+---
+
+## 5. Bean Visibility Rules
+
+### Rule 1: Child can access Parent beans ✅
+
+Parent
+ └── DatabaseService
+
+Child
+ └── UserController
+
+UserController can use DatabaseService.
+
+@Autowired
+private DatabaseService databaseService;
+
+Works perfectly.
+
+---
+
+### Rule 2: Parent cannot access Child beans ❌
+
+Suppose:
+
+Parent
+ └── DatabaseService
+
+Child
+ └── UserController
+
+Parent cannot see:
+
+UserController
+
+Because child beans are hidden from parent.
+
+---
+
+### Visibility Diagram
+
+Parent Context
+ ├── DatabaseService
+ ├── SecurityService
+ └── EmailService
+        ↑
+        |
+        |
+Child Context
+ ├── UserController
+ ├── OrderController
+ └── ProductController
+
+Child can use:
+
+DatabaseService
+SecurityService
+EmailService
+
+Parent cannot use:
+
+UserController
+OrderController
+ProductController
+
+---
+
+## 6. Internal Working
+
+Spring bean lookup karta hai.
+
+Suppose Child Context me bean search hui:
+
+getBean("databaseService");
+
+### Step 1
+
+Spring Child Context me search karega.
+
+Found?
+
+No.
+
+### Step 2
+
+Automatically Parent Context me search karega.
+
+Found?
+
+Yes.
+
+Bean return ho jayegi.
+
+---
+
+Flow:
+
+Child Context
+      |
+      | Bean Not Found
+      ↓
+Parent Context
+      |
+      ↓
+Bean Returned
+
+---
+
+## 7. Common Example in Spring MVC
+
+Spring MVC traditionally do contexts create karta tha.
+
+### Root Context (Parent)
+
+Contains:
+
+* Services
+* Repositories
+* DataSource
+* Security
+
+Root Context
+
+### DispatcherServlet Context (Child)
+
+Contains:
+
+* Controllers
+* ViewResolvers
+
+Web Context
+
+Hierarchy:
+
+Root ApplicationContext
+        ↑
+        |
+DispatcherServlet Context
+
+Controller Service ko access kar sakta hai.
+
+@Autowired
+private UserService userService;
+
+Because UserService Parent Context me hai.
+
+---
+
+## 8. Bean Override Example
+
+Agar Parent aur Child dono me same bean name ho:
+
+Parent:
+
+@Bean
+public MessageService messageService() {
+    return new MessageService("Parent");
+}
+
+Child:
+
+@Bean
+public MessageService messageService() {
+    return new MessageService("Child");
+}
+
+Child context apna bean use karega.
+
+Child bean wins
+
+Ye local scope ki tarah behave karta hai.
+
+---
+
+## 9. Important Interview Points
+
+### Remember
+
+* Context Hierarchy = Parent + Child ApplicationContexts.
+* Child can access Parent beans.
+* Parent cannot access Child beans.
+* Bean lookup first Child me hota hai, phir Parent me.
+* Spring MVC traditionally uses Root Context and DispatcherServlet Context.
+* Common/shared beans Parent me rakhe jaate hain.
+* Module-specific beans Child me rakhe jaate hain.
+* Same bean name ho to Child bean Parent bean ko override kar deta hai during lookup.
+
+---
+
+## 10. Interview Answer (English)
+
+**"Spring Context Hierarchy allows multiple ApplicationContexts to be organized in a parent-child relationship.
+A child context can access all beans defined in its parent context, but the parent context cannot access beans
+defined in the child. During bean resolution, Spring first searches the child context and then delegates the
+lookup to the parent if the bean is not found. This mechanism is commonly used in Spring MVC, where the root
+application context contains shared infrastructure beans such as services and repositories, while the
+DispatcherServlet context contains web-specific beans like controllers and view resolvers."**

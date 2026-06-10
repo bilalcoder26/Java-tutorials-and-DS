@@ -1,0 +1,469 @@
+ How do you secure a Spring Boot app using JWT and OAuth2?
+
+## 1. JWT aur OAuth2 Kya Hai?
+
+Jab hum API banate hain to hume ensure karna hota hai ki:
+
+* Kaun user hai? (**Authentication**)
+* User kya kar sakta hai? (**Authorization**)
+
+Spring Boot me ye kaam commonly **JWT** aur **OAuth2** se kiya jata hai.
+
+### JWT (JSON Web Token)
+
+JWT ek token hai jo login ke baad user ko diya jata hai.
+
+eyJhbGciOiJIUzI1NiIs...
+
+Har request me user ye token bhejta hai.
+
+Authorization: Bearer <token>
+
+Server token verify karta hai aur user ko identify kar leta hai.
+
+---
+
+### OAuth2
+
+OAuth2 ek authorization framework hai.
+
+Ye allow karta hai ki user kisi third-party provider se login kare:
+
+* Google
+* GitHub
+* Facebook
+
+Example:
+
+Login with Google
+
+Aap password store nahi karte.
+
+Google user ko verify karta hai aur application ko trusted information deta hai.
+
+---
+
+## 2. Problem Kyu Solve Karta Hai?
+
+Purane time me:
+
+
+Session Based Authentication
+
+Use hota tha.
+
+Server ko har user ki session memory me store karni padti thi.
+
+Problems:
+
+* Memory consumption
+* Horizontal scaling difficult
+* Microservices me complexity
+
+JWT stateless hota hai.
+
+Server does not store session
+
+Token me hi user information hoti hai.
+
+OAuth2 secure third-party authentication provide karta hai.
+
+---
+
+## 3. Real World Example
+
+### JWT Example
+
+Airport analogy:
+
+1. Passenger identity verify hui.
+2. Boarding pass diya gaya.
+3. Har checkpoint par boarding pass dikhaya.
+
+Boarding Pass = JWT Token
+
+---
+
+### OAuth2 Example
+
+Aap hotel me room book karte ho.
+
+Reception khud passport verify nahi karti.
+
+Woh government-issued passport accept kar leti hai.
+
+Passport = OAuth Provider Authentication
+
+Hotel = Your Application
+
+Government = Google/GitHub/Facebook
+
+---
+
+## 4. JWT Internal Working
+
+### Step 1: Login
+
+POST /login
+
+{
+  "username":"bilal",
+  "password":"12345"
+}
+
+---
+
+### Step 2: Credentials Verify
+
+Spring Security database check karega.
+
+Username correct?
+Password correct?
+
+---
+
+### Step 3: JWT Generate
+
+Server token create karega.
+
+Example payload:
+
+{
+  "sub":"bilal",
+  "role":"ADMIN",
+  "exp":1760000000
+}
+
+---
+
+### Step 4: Token Return
+
+{
+   "token":"eyJhbGc..."
+}
+
+---
+
+### Step 5: Client Stores Token
+
+Frontend token save karega.
+
+Local Storage
+Cookie
+Memory
+
+---
+
+### Step 6: Protected API Call
+
+GET /users
+
+Authorization: Bearer eyJhbGc...
+
+---
+
+### Step 7: JWT Filter
+
+Spring Security JWT filter execute karega.
+
+Extract token
+Validate signature
+Check expiry
+Load user
+Set Authentication
+
+---
+
+Flow:
+
+Login
+   ↓
+JWT Generated
+   ↓
+Client Stores Token
+   ↓
+Request + Token
+   ↓
+JWT Filter
+   ↓
+Authentication Success
+   ↓
+Controller
+
+---
+
+## 5. JWT Structure
+
+JWT 3 parts se milkar bana hota hai.
+
+Header.Payload.Signature
+
+Example:
+
+xxxxx.yyyyy.zzzzz
+
+### Header
+
+{
+ "alg":"HS256",
+ "typ":"JWT"
+}
+
+### Payload
+
+{
+ "sub":"bilal",
+ "role":"ADMIN"
+}
+
+### Signature
+
+Server secret key se generate hoti hai.
+
+Isliye token tamper nahi kiya ja sakta.
+
+---
+
+## 6. JWT Implementation in Spring Boot
+
+### Dependencies
+
+<dependency>
+   <groupId>org.springframework.boot</groupId>
+   <artifactId>spring-boot-starter-security</artifactId>
+</dependency>
+
+<dependency>
+   <groupId>io.jsonwebtoken</groupId>
+   <artifactId>jjwt-api</artifactId>
+</dependency>
+
+---
+
+### Security Configuration
+
+@Configuration
+@EnableWebSecurity
+public class SecurityConfig {
+
+    @Bean
+    SecurityFilterChain securityFilterChain(HttpSecurity http)
+            throws Exception {
+
+        http
+            .csrf(csrf -> csrf.disable())
+            .authorizeHttpRequests(auth -> auth
+                .requestMatchers("/login").permitAll()
+                .anyRequest().authenticated()
+            );
+
+        return http.build();
+    }
+}
+
+---
+
+### JWT Filter
+
+public class JwtAuthenticationFilter
+       extends OncePerRequestFilter {
+
+   @Override
+   protected void doFilterInternal(
+          HttpServletRequest request,
+          HttpServletResponse response,
+          FilterChain chain) {
+
+      // Extract JWT
+      // Validate JWT
+      // Set Authentication
+
+      chain.doFilter(request,response);
+   }
+}
+
+---
+
+## 7. OAuth2 Internal Working
+
+Suppose user clicks:
+
+Login with Google
+
+### Step 1
+
+Application user ko Google par redirect karti hai.
+
+User → Google Login Page
+
+---
+
+### Step 2
+
+User Google par login karta hai.
+
+---
+
+### Step 3
+
+Google permission poochta hai.
+
+Allow this app?
+
+---
+
+### Step 4
+
+Google Authorization Code bhejta hai.
+
+---
+
+### Step 5
+
+Spring Boot code exchange karta hai.
+
+Authorization Code
+      ↓
+Access Token
+
+---
+
+### Step 6
+
+Google user information deta hai.
+
+{
+  "email":"user@gmail.com",
+  "name":"Bilal"
+}
+
+---
+
+### Step 7
+
+User authenticated ho jata hai.
+
+---
+
+Flow:
+
+User
+  ↓
+Google Login
+  ↓
+Authorization Code
+  ↓
+Spring Boot
+  ↓
+Access Token
+  ↓
+User Info
+  ↓
+Authentication Success
+
+---
+
+## 8. OAuth2 Configuration
+
+### Dependency
+
+<dependency>
+   <groupId>org.springframework.boot</groupId>
+   <artifactId>
+      spring-boot-starter-oauth2-client
+   </artifactId>
+</dependency>
+
+---
+
+### application.yml
+
+spring:
+  security:
+    oauth2:
+      client:
+        registration:
+          google:
+            client-id: YOUR_CLIENT_ID
+            client-secret: YOUR_CLIENT_SECRET
+
+---
+
+### Security Config
+
+@Bean
+public SecurityFilterChain filterChain(HttpSecurity http)
+        throws Exception {
+
+    http
+      .authorizeHttpRequests(auth ->
+          auth.anyRequest().authenticated())
+      .oauth2Login();
+
+    return http.build();
+}
+
+Ab user Google se login kar sakta hai.
+
+---
+
+## 9. JWT vs OAuth2
+
+| JWT                         | OAuth2                                         |
+| --------------------------- | ---------------------------------------------- |
+| Token format                | Authorization framework                        |
+| Stateless authentication    | Third-party login                              |
+| Used between client and API | Used between application and identity provider |
+| Contains user claims        | Delegates authentication                       |
+| Common in microservices     | Common in social login                         |
+
+---
+
+## 10. JWT + OAuth2 Together
+
+Real enterprise applications me dono saath use hote hain.
+
+Flow:
+
+User
+   ↓
+Google Login (OAuth2)
+   ↓
+Google verifies user
+   ↓
+Application receives user info
+   ↓
+Application generates JWT
+   ↓
+Frontend stores JWT
+   ↓
+Future API calls use JWT
+
+Ye approach bahut common hai modern systems me.
+
+---
+
+## 11. Important Interview Points
+
+* JWT is a stateless authentication mechanism.
+* JWT consists of Header, Payload, and Signature.
+* JWT is usually sent in the Authorization header.
+* Spring Security validates JWT using filters.
+* OAuth2 is an authorization framework.
+* OAuth2 enables third-party authentication providers.
+* OAuth2 commonly uses Authorization Code Flow.
+* JWT and OAuth2 are often combined in enterprise applications.
+* OAuth2 verifies identity; JWT secures subsequent API calls.
+* Spring Security provides built-in support for both JWT and OAuth2.
+
+---
+
+## 12. Interview Answer (English)
+
+**"In Spring Boot, JWT is commonly used for stateless authentication.
+After a user successfully logs in, the server generates a signed JWT containing user information and roles.
+The client sends this token with each request, and Spring Security validates it using a custom filter before
+granting access to protected resources. OAuth2, on the other hand, is an authorization framework that
+enables authentication through external identity providers such as Google or GitHub.
+In modern applications, OAuth2 is often used to authenticate the user, while the application generates
+its own JWT for securing subsequent API requests and communication between services."**

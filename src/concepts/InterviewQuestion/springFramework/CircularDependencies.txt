@@ -1,0 +1,406 @@
+20. **How do you handle Circular Dependencies in Spring?** (Setter injection vs. `@Lazy`).
+
+---
+
+# Circular Dependency Kya Hai?
+
+Maan lo do classes hain:
+
+@Service
+public class UserService {
+
+    @Autowired
+    private OrderService orderService;
+}
+
+@Service
+public class OrderService {
+
+    @Autowired
+    private UserService userService;
+}
+
+Ab dekho problem:
+
+UserService
+    |
+    v
+OrderService
+    |
+    v
+UserService
+
+Dono ek dusre par depend kar rahe hain.
+
+---
+
+# Spring Ke Startup Time Par Kya Hota Hai?
+
+Spring pehle `UserService` banana chahega.
+
+Create UserService
+
+Lekin usko `OrderService` chahiye.
+
+Create OrderService
+
+Lekin `OrderService` ko `UserService` chahiye.
+
+Create UserService
+
+Phir usko `OrderService` chahiye.
+
+Create OrderService
+
+Aur ye cycle kabhi khatam nahi hoti.
+
+UserService
+   ↓
+OrderService
+   ↓
+UserService
+   ↓
+OrderService
+
+Result:
+
+BeanCurrentlyInCreationException
+
+---
+
+# Real Life Example
+
+Socho:
+
+Bilal bolta hai:
+Main tab kaam karunga jab Ahmed ready hoga.
+
+Ahmed bolta hai:
+Main tab kaam karunga jab Bilal ready hoga.
+
+Dono wait karte rahenge.
+
+Kaam start hi nahi hoga.
+
+Yehi circular dependency hai.
+
+---
+
+# Constructor Injection Mein Kya Hota Hai?
+
+@Service
+public class UserService {
+
+    private final OrderService orderService;
+
+    public UserService(OrderService orderService) {
+        this.orderService = orderService;
+    }
+}
+
+@Service
+public class OrderService {
+
+    private final UserService userService;
+
+    public OrderService(UserService userService) {
+        this.userService = userService;
+    }
+}
+
+Spring:
+
+Need UserService
+     |
+Need OrderService
+     |
+Need UserService
+     |
+Need OrderService
+
+Loop.
+
+Error:
+
+Circular reference involving bean
+
+---
+
+# Why Constructor Injection Fails?
+
+Constructor execute hone se pehle dependencies ready honi chahiye.
+
+new UserService(orderService);
+
+Lekin `orderService` abhi bana hi nahi.
+
+Aur:
+
+new OrderService(userService);
+
+Yahan `userService` ready nahi.
+
+Isliye Spring constructor-based circular dependency resolve nahi kar sakta.
+
+---
+
+# Setter Injection Se Kaise Resolve Hota Hai?
+
+@Service
+public class UserService {
+
+    private OrderService orderService;
+
+    @Autowired
+    public void setOrderService(
+            OrderService orderService) {
+        this.orderService = orderService;
+    }
+}
+
+@Service
+public class OrderService {
+
+    private UserService userService;
+
+    @Autowired
+    public void setUserService(
+            UserService userService) {
+        this.userService = userService;
+    }
+}
+
+---
+
+## Internal Working
+
+### Step 1
+
+Spring object bana deta hai.
+
+new UserService();
+
+Dependency abhi inject nahi hui.
+
+---
+
+### Step 2
+
+Spring object bana deta hai.
+
+new OrderService();
+
+---
+
+### Step 3
+
+Ab dependencies inject karta hai.
+
+userService.setOrderService(orderService);
+
+orderService.setUserService(userService);
+
+Ho gaya.
+
+UserService -----> OrderService
+      ^              |
+      |              |
+      +--------------+
+
+No issue.
+
+---
+
+# Lekin Setter Injection Recommended Hai?
+
+Sirf circular dependency solve karne ke liye use kar sakte ho.
+
+Lekin generally:
+
+✅ Constructor Injection preferred
+
+because:
+
+* Immutable dependencies
+* Easier testing
+* Compile-time safety
+
+Circular dependency aksar design smell hoti hai.
+
+---
+
+# @Lazy Se Circular Dependency Resolve Karna
+
+Spring ko bolo:
+
+Abhi mat banao.
+Jab first time use hoga tab banana.
+
+---
+
+Example:
+
+@Service
+public class UserService {
+
+    private final OrderService orderService;
+
+    public UserService(
+            @Lazy OrderService orderService) {
+
+        this.orderService = orderService;
+    }
+}
+
+@Service
+public class OrderService {
+
+    private final UserService userService;
+
+    public OrderService(UserService userService) {
+        this.userService = userService;
+    }
+}
+
+---
+
+# Internal Working of @Lazy
+
+Normal:
+
+new OrderService();
+
+With `@Lazy`:
+
+new OrderServiceProxy();
+
+Spring actual object nahi banata.
+
+Proxy banata hai.
+
+UserService
+      |
+      v
+OrderService Proxy
+
+Jab first time method call hogi:
+
+orderService.placeOrder();
+
+Tab Spring actual object create karega.
+
+Proxy
+   |
+Create Real OrderService
+   |
+Execute Method
+
+---
+
+# Real Life Example
+
+Amazon se order kiya.
+
+Order placed
+
+Lekin item warehouse se tab niklega jab delivery process start hogi.
+
+Yahi lazy loading hai.
+
+---
+
+# Example
+
+@Service
+public class A {
+
+    private final B b;
+
+    public A(@Lazy B b) {
+        this.b = b;
+    }
+}
+
+@Service
+public class B {
+
+    private final A a;
+
+    public B(A a) {
+        this.a = a;
+    }
+}
+
+Startup successful.
+
+Kyuki Spring actual `B` nahi de raha.
+
+Proxy de raha hai.
+
+---
+
+# Best Solution in Real Projects
+
+Agar circular dependency aa rahi hai to pehle poochho:
+
+Kya design galat hai?
+
+Example:
+
+UserService
+     ↔
+OrderService
+
+Often better:
+
+UserService
+      |
+      v
+CommonService
+      ^
+      |
+OrderService
+
+Dependency cycle tod do.
+
+---
+
+# Comparison
+
+| Approach              | Works? | Recommended?            |
+| --------------------- | ------ | ----------------------- |
+| Constructor Injection | ❌      | Preferred when no cycle |
+| Setter Injection      | ✅      | Sometimes               |
+| Field Injection       | ✅      | Not recommended         |
+| @Lazy                 | ✅      | Common solution         |
+| Refactor Design       | ✅      | Best solution           |
+
+---
+
+# Interview Answer
+
+> A circular dependency occurs when two or more Spring beans depend on each other.
+With constructor injection, Spring cannot create either bean because each requires the other during instantiation,
+resulting in a `BeanCurrentlyInCreationException`. Setter injection can resolve this because
+Spring first creates the bean instances and then injects dependencies afterward.
+Another common solution is `@Lazy`, which injects a proxy instead of the actual bean and creates
+the real bean only when it is first used. In production systems, the best approach is often to refactor
+the design to remove the circular dependency altogether rather than relying on framework workarounds.
+
+### Quick Interview Follow-up
+
+**Q: Does Spring Boot 2.6+ allow circular references by default?**
+
+No.
+
+Since Spring Boot 2.6, circular references are **disabled by default**.
+
+You would get an error like:
+
+The dependencies of some beans form a cycle
+
+To allow them (generally not recommended):
+
+spring.main.allow-circular-references=true
+
+

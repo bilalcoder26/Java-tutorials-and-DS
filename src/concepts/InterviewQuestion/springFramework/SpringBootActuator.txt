@@ -1,0 +1,414 @@
+**Explain Spring Boot Actuator.** Which endpoints are critical for production monitoring?
+
+## 1. Spring Boot Actuator Kya Hai?
+
+Spring Boot Actuator ek monitoring aur management tool hai jo application ki health, metrics, configuration,
+beans, logs aur runtime information provide karta hai.
+
+Simple words me:
+
+Actuator = Health Check + Monitoring Dashboard + Diagnostics Tool
+
+Jab application production me deploy ho jati hai, tab hume ye dekhna hota hai:
+
+* Application chal rahi hai ya nahi?
+* Database connected hai ya nahi?
+* Memory kitni use ho rahi hai?
+* CPU load kitna hai?
+* Kitne requests aa rahe hain?
+* Response time kitna hai?
+
+Ye sab information Actuator provide karta hai.
+
+---
+
+## 2. Problem Kyu Solve Karta Hai?
+
+Imagine karo aapki application production me deploy hai aur achanak users complain karte hain:
+
+Website slow hai.
+
+Without Actuator:
+
+* Server me login karo
+* Logs check karo
+* Database check karo
+* Memory check karo
+
+Bahut time lag sakta hai.
+
+Actuator ke saath:
+
+GET /actuator/health
+
+ya
+
+GET /actuator/metrics
+
+Aur turant application ki condition pata chal jati hai.
+
+---
+
+## 3. Real World Example
+
+Car ki dashboard imagine karo.
+
+Dashboard batata hai:
+
+* Fuel level
+* Engine temperature
+* Speed
+* Battery status
+
+Driver ko car kholkar engine check nahi karna padta.
+
+Spring Boot Actuator bhi application ka dashboard hai.
+
+Car Dashboard      -> Vehicle Status
+Actuator Dashboard -> Application Status
+
+---
+
+## 4. Dependency Add Karna
+
+### Maven
+
+<dependency>
+    <groupId>org.springframework.boot</groupId>
+    <artifactId>
+        spring-boot-starter-actuator
+    </artifactId>
+</dependency>
+
+Application start hote hi Actuator endpoints available ho jate hain.
+
+---
+
+## 5. Important Actuator Endpoints
+
+### Health Endpoint
+
+GET /actuator/health
+
+Response:
+
+{
+   "status":"UP"
+}
+
+Meaning:
+
+Application Healthy
+
+---
+
+Agar database down ho:
+
+{
+   "status":"DOWN"
+}
+
+---
+
+### Detailed Health
+
+management.endpoint.health.show-details=always
+
+Response:
+
+{
+  "status":"UP",
+  "components":{
+     "db":{
+        "status":"UP"
+     },
+     "diskSpace":{
+        "status":"UP"
+     }
+  }
+}
+
+---
+
+## 6. Metrics Endpoint
+
+GET /actuator/metrics
+
+Shows available metrics.
+
+Example:
+
+{
+  "names":[
+     "jvm.memory.used",
+     "http.server.requests",
+     "system.cpu.usage"
+  ]
+}
+
+---
+
+Specific Metric:
+
+GET /actuator/metrics/jvm.memory.used
+
+Response:
+
+{
+   "value": 24567890
+}
+
+---
+
+## 7. Info Endpoint
+
+GET /actuator/info
+
+Useful for:
+
+* Version
+* Build number
+* Environment
+
+Example:
+
+{
+   "app":{
+      "name":"User Service",
+      "version":"1.2.0"
+   }
+}
+
+---
+
+## 8. Beans Endpoint
+
+GET /actuator/beans
+
+Shows all Spring Beans.
+
+Useful for debugging.
+
+Example:
+
+{
+   "contexts":{
+      ...
+   }
+}
+
+---
+
+## 9. Environment Endpoint
+
+GET /actuator/env
+
+Shows:
+
+* Environment variables
+* Properties
+* Configuration values
+
+Useful during troubleshooting.
+
+---
+
+## 10. Loggers Endpoint
+
+GET /actuator/loggers
+
+View current logging levels.
+
+Change logging level dynamically:
+
+POST /actuator/loggers/com.example
+
+{
+  "configuredLevel":"DEBUG"
+}
+
+No restart required.
+
+---
+
+## 11. Thread Dump Endpoint
+
+GET /actuator/threaddump
+
+Shows:
+
+* Running threads
+* Blocked threads
+* Deadlocks
+
+Useful for performance debugging.
+
+---
+
+## 12. Heap Dump Endpoint
+
+GET /actuator/heapdump
+
+Generates JVM heap dump.
+
+Useful for:
+
+* Memory leaks
+* OutOfMemoryError analysis
+
+---
+
+## 13. Mappings Endpoint
+
+GET /actuator/mappings
+
+Shows all registered APIs.
+
+Example:
+
+GET /users
+POST /users
+DELETE /users/{id}
+
+Useful while debugging routing issues.
+
+---
+
+## 14. Prometheus Integration
+
+Actuator commonly integrates with:
+
+* Prometheus
+* Grafana
+
+Flow:
+
+Application
+     ↓
+Actuator
+     ↓
+Prometheus
+     ↓
+Grafana Dashboard
+
+Production monitoring generally follows this setup.
+
+---
+
+## 15. Securing Actuator Endpoints
+
+Never expose everything publicly.
+
+Bad:
+
+management.endpoints.web.exposure.include=*
+
+Production me dangerous ho sakta hai.
+
+Better:
+
+management.endpoints.web.exposure.include=health,info,metrics
+
+Aur Spring Security se protect karo.
+
+---
+
+## 16. Most Critical Production Endpoints
+
+### 1. Health
+
+/actuator/health
+
+Used by:
+
+* Load Balancers
+* Kubernetes
+* Monitoring systems
+
+Purpose:
+
+Is application alive?
+
+---
+
+### 2. Metrics
+
+/actuator/metrics
+
+Purpose:
+
+CPU
+Memory
+Request Count
+Response Time
+
+---
+
+### 3. Prometheus
+
+/actuator/prometheus
+
+Purpose:
+
+Prometheus scraping
+
+Very common in production.
+
+---
+
+### 4. Info
+
+/actuator/info
+
+Purpose:
+
+```text
+Version Tracking
+Deployment Verification
+
+---
+
+### 5. Loggers
+
+/actuator/loggers
+
+Purpose:
+
+Runtime log level changes
+
+---
+
+### 6. Thread Dump
+
+/actuator/threaddump
+
+Purpose:
+
+Deadlock Investigation
+Performance Troubleshooting
+
+---
+
+## 17. Important Interview Points
+
+* Spring Boot Actuator provides production-ready monitoring and management features.
+* It exposes REST endpoints for application diagnostics.
+* `/health` is used for liveness and readiness checks.
+* `/metrics` provides JVM, CPU, memory, and HTTP metrics.
+* `/prometheus` is commonly used with Prometheus and Grafana.
+* `/loggers` allows dynamic log-level management.
+* `/threaddump` helps diagnose thread issues and deadlocks.
+* Sensitive endpoints should be secured and not publicly exposed.
+* Actuator integrates with observability platforms and monitoring tools.
+
+---
+
+## 18. Interview Answer
+
+**"Spring Boot Actuator provides production-ready features for monitoring, managing, and observing applications.
+It exposes endpoints that provide information about application health, metrics, environment properties, beans,
+logging configuration, and runtime diagnostics. The most critical endpoints for production monitoring
+are `/actuator/health` for health checks, `/actuator/metrics` for JVM and application metrics, `/actuator/prometheus`
+for Prometheus integration, `/actuator/info` for build and version details, and `/actuator/loggers`
+and `/actuator/threaddump` for troubleshooting. In production environments, these endpoints should be
+secured and integrated with monitoring platforms such as Prometheus and Grafana."**

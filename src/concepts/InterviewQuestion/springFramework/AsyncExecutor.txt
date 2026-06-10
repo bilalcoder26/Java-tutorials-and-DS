@@ -1,0 +1,461 @@
+What is the purpose of `@Async`?** How do you configure the Executor for it?
+
+## 1. `@Async` Kya Hai?
+
+Normally Spring Boot me jab aap koi method call karte ho, to wo **same thread** me execute hota hai.
+
+Example:
+
+emailService.sendEmail();
+System.out.println("Done");
+
+Flow:
+
+Main Thread
+    ↓
+sendEmail()
+    ↓
+Email Sent
+    ↓
+Done
+
+Agar email bhejne me 5 seconds lagte hain, to user ko bhi 5 seconds wait karna padega.
+
+---
+
+`@Async` method ko **background thread** me execute kar deta hai.
+
+@Async
+public void sendEmail() {
+   // send email
+}
+
+Ab:
+
+Main Thread
+     ↓
+Call sendEmail()
+     ↓
+Immediately Continue
+
+Background Thread
+     ↓
+Send Email
+
+User ko response jaldi mil jata hai.
+
+---
+
+## 2. Problem Kyu Solve Karta Hai?
+
+Kuch tasks naturally slow hote hain:
+
+* Email sending
+* SMS sending
+* PDF generation
+* Report generation
+* Notification sending
+* Image processing
+* File upload processing
+
+Agar ye sab request thread me karenge:
+
+User Request
+      ↓
+Wait 10 Seconds
+      ↓
+Response
+
+Poor user experience.
+
+---
+
+With `@Async`
+
+User Request
+      ↓
+Trigger Background Task
+      ↓
+Immediate Response
+
+---
+
+## 3. Real World Example
+
+Restaurant Example 🍽️
+
+Without Async:
+
+Customer Order
+      ↓
+Cashier Khud Food Banaye
+      ↓
+Customer Wait Kare
+
+Slow.
+
+---
+
+With Async:
+
+Customer Order
+      ↓
+Cashier Kitchen Ko Order De
+      ↓
+Customer Ko Token Mil Jaye
+      ↓
+Kitchen Background Me Food Banaye
+
+Cashier = Main Thread
+
+Kitchen Staff = Async Thread
+
+---
+
+## 4. Enable Async Support
+
+Spring Boot me pehle async enable karna hota hai.
+
+@SpringBootApplication
+@EnableAsync
+public class Application {
+}
+
+`@EnableAsync` Spring ko batata hai:
+
+@Async annotations process karo.
+
+---
+
+## 5. Basic Example
+
+@Service
+public class EmailService {
+
+    @Async
+    public void sendEmail() {
+
+        System.out.println(
+            Thread.currentThread().getName()
+        );
+
+        // Email Logic
+    }
+}
+
+Call:
+
+emailService.sendEmail();
+
+Method background thread me execute hoga.
+
+---
+
+## 6. Internal Working
+
+Yaha bhi Spring Proxy use karta hai.
+
+Suppose:
+
+emailService.sendEmail();
+
+Actual flow:
+
+Client
+   ↓
+Spring Proxy
+   ↓
+Executor
+   ↓
+Worker Thread
+   ↓
+sendEmail()
+
+---
+
+Spring:
+
+Intercept Method
+       ↓
+Submit Task To Executor
+       ↓
+Return Immediately
+
+Method later background thread me execute hota hai.
+
+---
+
+## 7. Return Type Options
+
+### Void
+
+@Async
+public void sendEmail() {
+}
+
+Fire-and-forget task.
+
+---
+
+### CompletableFuture
+
+Most common.
+
+@Async
+public CompletableFuture<String> process() {
+
+    return CompletableFuture.completedFuture(
+        "Done"
+    );
+}
+
+Call:
+
+CompletableFuture<String> result =
+       service.process();
+
+Later:
+
+result.get();
+
+---
+
+## 8. Default Executor
+
+Agar aap kuch configure nahi karte:
+
+Spring default executor use karta hai.
+
+Lekin production me custom executor define karna better practice hai.
+
+---
+
+## 9. Custom Executor Configuration
+
+### Configuration Class
+
+@Configuration
+@EnableAsync
+public class AsyncConfig {
+
+    @Bean("taskExecutor")
+    public Executor taskExecutor() {
+
+        ThreadPoolTaskExecutor executor =
+                new ThreadPoolTaskExecutor();
+
+        executor.setCorePoolSize(5);
+        executor.setMaxPoolSize(10);
+        executor.setQueueCapacity(100);
+        executor.setThreadNamePrefix("async-");
+
+        executor.initialize();
+
+        return executor;
+    }
+}
+
+---
+
+## 10. Configuration Meaning
+
+### Core Pool Size
+
+executor.setCorePoolSize(5);
+
+Minimum threads.
+
+Always Keep 5 Threads Ready
+
+---
+
+### Max Pool Size
+
+executor.setMaxPoolSize(10);
+
+High load pe maximum:
+
+10 Threads
+
+create ho sakte hain.
+
+---
+
+### Queue Capacity
+
+executor.setQueueCapacity(100);
+
+100 tasks queue me wait kar sakte hain.
+
+---
+
+### Thread Name Prefix
+
+executor.setThreadNamePrefix("async-");
+
+Logs me:
+
+async-1
+async-2
+async-3
+
+dikhega.
+
+Debugging easy ho jati hai.
+
+---
+
+## 11. Using Specific Executor
+
+Agar multiple executors hain:
+
+@Async("taskExecutor")
+public void sendEmail() {
+}
+
+Spring specifically:
+
+taskExecutor
+
+use karega.
+
+---
+
+## 12. Common Production Example
+
+### Email Notifications
+
+@Async
+public void sendEmail() {
+}
+
+---
+
+### SMS Service
+
+@Async
+public void sendSms() {
+}
+
+---
+
+### Audit Logging
+
+@Async
+public void saveAuditLog() {
+}
+
+---
+
+### PDF Generation
+
+@Async
+public void generatePdf() {
+}
+
+---
+
+## 13. Important Limitation
+
+### Internal Method Calls Problem
+
+@Service
+public class UserService {
+
+   public void createUser() {
+      sendEmail();
+   }
+
+   @Async
+   public void sendEmail() {
+   }
+}
+
+Yeh work nahi karega.
+
+Reason:
+
+this.sendEmail()
+
+call hoti hai.
+
+Proxy bypass ho jata hai.
+
+Exactly same issue jo `@Transactional` me hota hai.
+
+---
+
+Solution:
+
+@Service
+public class EmailService {
+
+   @Async
+   public void sendEmail() {
+   }
+}
+
+Aur alag bean se call karo.
+
+
+## 14. Exception Handling
+
+Void async methods me exception caller tak nahi pahunchti.
+
+@Async
+public void process() {
+    throw new RuntimeException();
+}
+
+Exception background thread me chali jayegi.
+
+Production me proper logging aur AsyncExceptionHandler configure karna chahiye.
+
+---
+
+## 15. Execution Flow
+
+Client Request
+      ↓
+Controller
+      ↓
+Service
+      ↓
+@Async Method
+      ↓
+Spring Proxy
+      ↓
+Executor
+      ↓
+Worker Thread
+      ↓
+Task Executes
+
+Main request thread wait nahi karta.
+
+---
+
+## 16. Important Interview Points
+
+* `@Async` executes methods asynchronously in separate threads.
+* It is commonly used for long-running background tasks.
+* `@EnableAsync` enables async processing.
+* Spring implements `@Async` using AOP proxies.
+* Internal method calls do not trigger async behavior.
+* `ThreadPoolTaskExecutor` is commonly used as a custom executor.
+* `CompletableFuture` is the preferred return type for async operations.
+* Proper thread pool sizing is important in production.
+* Async improves responsiveness but does not make code faster; it frees the request thread.
+
+---
+
+## 17. Interview Answer (English)
+
+**"`@Async` is used to execute a method asynchronously in a separate thread so that the caller does not block
+while the task is being processed. It is commonly used for operations such as sending emails, generating reports,
+processing files, or invoking external services. To use it, asynchronous processing must be enabled with `@EnableAsync`.
+Spring implements `@Async` using proxy-based AOP and delegates execution to a task executor.
+In production, a custom `ThreadPoolTaskExecutor` should be configured by defining parameters
+such as core pool size, maximum pool size, and queue capacity to control concurrency and resource
+utilization effectively."**
+
