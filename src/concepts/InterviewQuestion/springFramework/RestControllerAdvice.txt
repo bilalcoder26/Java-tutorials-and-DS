@@ -1,0 +1,422 @@
+22. **How does `@RestControllerAdvice` work for global exception handling?**
+Koi problem nahi. Chalo isko ekdum beginner level pe samajhte hain. 😊
+
+# Sabse Pehle Problem Samjho
+
+Maan lo tumhari API hai:
+
+```java
+@RestController
+public class UserController {
+
+    @GetMapping("/user")
+    public String getUser() {
+
+        int result = 10 / 0;  // Exception
+
+        return "User Found";
+    }
+}
+```
+
+Jab `/user` API hit hogi:
+
+```java
+10 / 0
+```
+
+to kya hoga?
+
+```text
+ArithmeticException
+```
+
+Exception aa jayegi aur API fail ho jayegi.
+
+---
+
+# Without Exception Handling
+
+Response kuch aisa aayega:
+
+```json
+{
+  "status": 500,
+  "error": "Internal Server Error"
+}
+```
+
+User ko pata hi nahi chala actual problem kya thi.
+
+---
+
+# Pehla Solution: Har API Me Try-Catch
+
+```java
+@GetMapping("/user")
+public String getUser() {
+
+    try {
+
+        int result = 10 / 0;
+
+        return "Success";
+
+    } catch (Exception e) {
+
+        return "Something went wrong";
+    }
+}
+```
+
+Ye kaam karega.
+
+Lekin socho:
+
+```text
+100 Controllers
+500 APIs
+```
+
+Har jagah try-catch likhoge?
+
+❌ Bahut duplicate code.
+
+---
+
+# Isliye Spring Ne Diya @RestControllerAdvice
+
+Ye ek **centralized try-catch** hai.
+
+Matlab:
+
+```text
+Application ki sari exceptions
+       |
+       v
+Ek hi class handle karegi
+```
+
+---
+
+# Real Life Example
+
+Maan lo ek mall hai.
+
+```text
+Shop 1
+Shop 2
+Shop 3
+Shop 4
+```
+
+Har shop me complaint desk rakhne ki jagah:
+
+```text
+Mall Main Complaint Desk
+```
+
+banaya gaya.
+
+Ab kisi bhi shop me problem aaye:
+
+```text
+Customer
+   |
+Complaint Desk
+```
+
+Yahi complaint desk:
+
+```java
+@RestControllerAdvice
+```
+
+hai.
+
+---
+
+# Actual Example
+
+## Controller
+
+```java
+@RestController
+public class UserController {
+
+    @GetMapping("/user")
+    public String getUser() {
+
+        throw new RuntimeException("User Not Found");
+    }
+}
+```
+
+API call:
+
+```text
+GET /user
+```
+
+Exception:
+
+```text
+User Not Found
+```
+
+---
+
+# Global Exception Handler
+
+```java
+@RestControllerAdvice
+public class GlobalExceptionHandler {
+
+    @ExceptionHandler(Exception.class)
+    public String handleException(
+            Exception ex) {
+
+        return ex.getMessage();
+    }
+}
+```
+
+---
+
+# Flow Kya Hoga?
+
+```text
+Client
+   |
+   v
+Controller
+   |
+Exception Aayi
+   |
+   v
+@RestControllerAdvice
+   |
+   v
+Custom Response
+```
+
+---
+
+# Step-by-Step Internal Working
+
+### Step 1
+
+Client API hit karta hai.
+
+```text
+GET /user
+```
+
+---
+
+### Step 2
+
+Controller execute hota hai.
+
+```java
+throw new RuntimeException("User Not Found");
+```
+
+---
+
+### Step 3
+
+Spring dekhta hai:
+
+```text
+Oops Exception aa gayi
+```
+
+---
+
+### Step 4
+
+Spring search karta hai:
+
+```text
+Kya kisi @RestControllerAdvice me
+ExceptionHandler hai?
+```
+
+Mil gaya:
+
+```java
+@ExceptionHandler(Exception.class)
+```
+
+---
+
+### Step 5
+
+Ye method call ho jata hai.
+
+```java
+public String handleException(
+        Exception ex)
+```
+
+---
+
+### Step 6
+
+Response return hoti hai.
+
+```text
+User Not Found
+```
+
+---
+
+# @ExceptionHandler Kya Hai?
+
+Ye Spring ko bolta hai:
+
+```text
+Agar ye wali exception aaye
+to ye method chala dena
+```
+
+Example:
+
+```java
+@ExceptionHandler(ArithmeticException.class)
+```
+
+Matlab:
+
+```text
+ArithmeticException
+       |
+       v
+Ye Method Execute Karo
+```
+
+---
+
+# Real Example
+
+```java
+@RestControllerAdvice
+public class GlobalExceptionHandler {
+
+    @ExceptionHandler(
+            ArithmeticException.class)
+    public String handleArithmetic(
+            ArithmeticException ex) {
+
+        return "Number cannot divide by zero";
+    }
+}
+```
+
+Controller:
+
+```java
+@GetMapping("/test")
+public String test() {
+
+    int x = 10 / 0;
+
+    return "Success";
+}
+```
+
+Output:
+
+```text
+Number cannot divide by zero
+```
+
+---
+
+# Multiple Exception Handlers
+
+```java
+@RestControllerAdvice
+public class GlobalExceptionHandler {
+
+    @ExceptionHandler(
+            ArithmeticException.class)
+    public String arithmetic() {
+
+        return "Math Error";
+    }
+
+    @ExceptionHandler(
+            NullPointerException.class)
+    public String nullPointer() {
+
+        return "Null Error";
+    }
+}
+```
+
+---
+
+# Sabse Common Real Project Structure
+
+## Custom Exception
+
+```java
+public class UserNotFoundException
+        extends RuntimeException {
+
+    public UserNotFoundException(
+            String message) {
+
+        super(message);
+    }
+}
+```
+
+---
+
+## Service
+
+```java
+public User getUser(Long id) {
+
+    throw new UserNotFoundException(
+            "User Not Found");
+}
+```
+
+---
+
+## Global Handler
+
+```java
+@RestControllerAdvice
+public class GlobalExceptionHandler {
+
+    @ExceptionHandler(
+            UserNotFoundException.class)
+    public ResponseEntity<String>
+    handleUserNotFound(
+            UserNotFoundException ex) {
+
+        return ResponseEntity
+                .status(404)
+                .body(ex.getMessage());
+    }
+}
+```
+
+---
+
+# Interview Me Kya Bolna Hai?
+
+Simple language me:
+
+> Sir, `@RestControllerAdvice` ek global exception handler hai. Iska use application ke saare controllers ki exceptions ko ek central place par handle karne ke liye hota hai. Jab kisi controller me exception aati hai, Spring us exception ko `@ExceptionHandler` methods ke paas bhej deta hai aur wahan se custom response return hoti hai. Isse controllers me baar-baar try-catch likhne ki zarurat nahi padti aur saari APIs ka error response format consistent rehta hai.
+
+### Ek Line Me Yaad Rakho
+
+👉 **`@RestControllerAdvice` = Application ke saare Controllers ke liye ek Global Try-Catch Block.**
+
+

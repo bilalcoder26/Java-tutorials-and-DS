@@ -1,0 +1,432 @@
+Explain the Proxy Pattern and internal method calls with `@Transactional`.
+
+This is a very common Spring interview question because it tests whether you understand how Spring AOP
+works internally.
+
+# 1. What is the Proxy Pattern?
+
+The **Proxy Pattern** is a structural design pattern where a proxy object sits between the client and the real object
+and intercepts method calls.
+
+The proxy can add extra behavior such as:
+
+* Logging
+* Security
+* Transactions
+* Caching
+* Monitoring
+
+### Real Object
+
+
+public class PaymentService {
+    public void processPayment() {
+        System.out.println("Processing payment...");
+    }
+}
+
+### Proxy Object
+
+public class PaymentServiceProxy {
+
+    private PaymentService service = new PaymentService();
+
+    public void processPayment() {
+        System.out.println("Starting transaction");
+
+        service.processPayment();
+
+        System.out.println("Committing transaction");
+    }
+}
+
+### Flow
+
+Client
+   |
+   v
+Proxy
+   |
+   v
+Real Service
+
+The client thinks it is calling the service directly, but the proxy intercepts the call.
+
+---
+
+# 2. How Spring Uses Proxy Pattern
+
+Spring AOP relies heavily on proxies.
+
+Examples:
+
+@Transactional
+@Cacheable
+@Async
+@Secured
+
+Whenever Spring sees these annotations, it creates a proxy around your bean.
+
+Example:
+
+@Service
+public class UserService {
+
+    @Transactional
+    public void saveUser() {
+        // DB operations
+    }
+}
+
+Spring actually creates something conceptually like:
+
+UserServiceProxy
+    |
+    ---> UserService
+
+When a client calls:
+
+userService.saveUser();
+
+The call goes through the proxy first.
+
+Client
+   |
+   v
+Spring Proxy
+   |
+   | Begin Transaction
+   v
+UserService.saveUser()
+   |
+   | Commit/Rollback
+   v
+Return
+
+---
+
+# 3. Types of Spring Proxies
+
+### JDK Dynamic Proxy
+
+Used when a class implements an interface.
+
+public interface UserService {
+    void saveUser();
+}
+
+@Service
+public class UserServiceImpl implements UserService {
+}
+
+Spring creates a proxy implementing the same interface.
+
+JDK Proxy
+     |
+     ---> UserServiceImpl
+
+---
+
+### CGLIB Proxy
+
+Used when no interface exists.
+
+@Service
+public class UserService {
+
+    @Transactional
+    public void saveUser() {}
+}
+
+Spring generates a subclass at runtime.
+
+class UserService$$EnhancerBySpring extends UserService
+
+CGLIB Proxy
+      |
+      ---> UserService
+
+---
+
+# 4. How @Transactional Works Internally
+
+Suppose:
+
+@Service
+public class AccountService {
+
+    @Transactional
+    public void transferMoney() {
+        debit();
+        credit();
+    }
+}
+
+When Spring starts:
+
+1. Detects `@Transactional`
+2. Creates proxy
+3. Registers transaction interceptor
+
+The proxy executes:
+
+beginTransaction();
+
+try {
+    target.transferMoney();
+    commit();
+} catch(Exception e) {
+    rollback();
+}
+
+Equivalent pseudo-code:
+
+public Object invoke(Method method) {
+
+    transactionManager.begin();
+
+    try {
+        Object result = method.invoke(target);
+
+        transactionManager.commit();
+
+        return result;
+    } catch(Exception e) {
+
+        transactionManager.rollback();
+
+        throw e;
+    }
+}
+
+---
+
+# 5. Internal Method Call Problem
+
+This is the most asked interview question.
+
+Consider:
+
+@Service
+public class UserService {
+
+    public void createUser() {
+        saveUser();
+    }
+
+    @Transactional
+    public void saveUser() {
+        // DB operation
+    }
+}
+
+Client:
+
+userService.createUser();
+
+### What Happens?
+
+Client
+   |
+   v
+Proxy
+   |
+   v
+createUser()
+
+Inside `createUser()`:
+
+saveUser();
+
+This call is:
+
+this.saveUser();
+
+not
+
+proxy.saveUser();
+
+So the call bypasses the proxy.
+
+createUser()
+     |
+     v
+this.saveUser()
+
+Result:
+
+❌ Transaction does NOT start.
+
+---
+
+# 6. Why Does It Fail?
+
+Spring AOP is **proxy-based**.
+
+Only calls that pass through the proxy are intercepted.
+
+### Works
+
+Client
+   |
+   v
+Proxy
+   |
+   v
+@Transactional Method
+
+### Doesn't Work
+
+Client
+   |
+   v
+Proxy
+   |
+   v
+createUser()
+   |
+   v
+this.saveUser()
+
+The proxy is skipped.
+
+---
+
+# 7. Example
+
+@Service
+public class UserService {
+
+    public void register() {
+        save();
+    }
+
+    @Transactional
+    public void save() {
+        System.out.println(
+            TransactionSynchronizationManager
+                .isActualTransactionActive()
+        );
+    }
+}
+
+Output:
+
+false
+
+Because `save()` was invoked internally.
+
+---
+
+# 8. How to Fix It
+
+## Solution 1: Move Method to Another Bean (Recommended)
+
+@Service
+public class UserTransactionService {
+
+    @Transactional
+    public void saveUser() {
+    }
+}
+
+@Service
+public class UserService {
+
+    @Autowired
+    private UserTransactionService txService;
+
+    public void createUser() {
+        txService.saveUser();
+    }
+}
+
+Flow:
+
+UserService
+     |
+     v
+Proxy(UserTransactionService)
+     |
+     v
+saveUser()
+
+Transaction works.
+
+---
+
+## Solution 2: Self Injection
+
+@Service
+public class UserService {
+
+    @Autowired
+    private UserService self;
+
+    public void createUser() {
+        self.saveUser();
+    }
+
+    @Transactional
+    public void saveUser() {
+    }
+}
+
+Now the call goes through the proxy.
+
+> This works but is generally less clean than separating responsibilities into another bean.
+
+---
+
+## Solution 3: Use AopContext
+
+Enable:
+
+@EnableAspectJAutoProxy(exposeProxy = true)
+
+Then:
+
+((UserService) AopContext.currentProxy())
+        .saveUser();
+
+Works, but tightly couples your code to Spring AOP.
+
+---
+
+# 9. Other Cases Where @Transactional Won't Work
+
+### Private Method
+
+@Transactional
+private void save() {}
+
+Proxy cannot intercept private methods.
+
+---
+
+### Final Method
+
+@Transactional
+public final void save() {}
+
+CGLIB cannot override final methods.
+
+---
+
+### Static Method
+
+@Transactional
+public static void save() {}
+
+Static methods belong to the class, not the proxy instance.
+
+---
+
+# Interview Answer (Short Version)
+
+> Spring implements `@Transactional` using the Proxy Pattern.
+A proxy wraps the target bean and intercepts method calls to start, commit, or roll back transactions.
+Only calls that pass through the proxy are intercepted. Therefore, if a method inside the same class calls another
+`@Transactional` method (`this.method()`), the call bypasses the proxy, and transaction management does not apply.
+This is known as the internal method call problem. The common solution is to move the transactional method to another
+Spring bean or invoke it through the proxy.

@@ -1,0 +1,528 @@
+# 28. How do you implement Caching in Spring Boot using Redis?
+
+## 1. Caching Kya Hai? (Hinglish)
+
+Caching ka matlab hai frequently used data ko ek fast storage me temporarily store karna, taaki har baar database se data fetch na karna pade.
+
+Without Cache:
+
+```text
+Client
+   ↓
+API
+   ↓
+Database
+```
+
+Har request database tak jayegi.
+
+---
+
+With Cache:
+
+```text
+Client
+   ↓
+API
+   ↓
+Redis Cache
+   ↓
+Database (Only if needed)
+```
+
+Result:
+
+* Faster response time
+* Less database load
+* Better scalability
+
+---
+
+## 2. Redis Kya Hai? (Hinglish)
+
+Redis ek in-memory key-value database hai.
+
+Data RAM me store hota hai, isliye bahut fast hota hai.
+
+Example:
+
+```text
+Key            Value
+--------------------------------
+user:101       User Object
+product:10     Product Object
+```
+
+Database query milliseconds ya seconds le sakti hai.
+
+Redis generally microseconds ya few milliseconds me response deta hai.
+
+---
+
+## 3. Problem Kyu Solve Karta Hai? (Hinglish)
+
+Maan lo ek e-commerce website hai.
+
+Popular product ko 10,000 users dekh rahe hain.
+
+Without cache:
+
+```text
+10000 Requests
+      ↓
+10000 DB Queries
+```
+
+Database overload ho sakta hai.
+
+---
+
+With Redis:
+
+```text
+1st Request
+     ↓
+Database
+     ↓
+Redis Cache
+
+Next 9999 Requests
+     ↓
+Redis
+```
+
+Database load dramatically reduce ho jata hai.
+
+---
+
+## 4. Real World Example (Hinglish)
+
+Library Example 📚
+
+Without cache:
+
+```text
+Har student librarian se book maangta hai.
+```
+
+Librarian store room me jaake book laata hai.
+
+Slow process.
+
+---
+
+With cache:
+
+```text
+Most requested books
+Table par pehle se rakhi hain.
+```
+
+Student directly table se le leta hai.
+
+Table = Redis Cache
+
+Store Room = Database
+
+---
+
+## 5. Spring Cache Flow
+
+```text
+Request
+   ↓
+Check Redis
+   ↓
+Found?
+ ┌───────┴────────┐
+ │                │
+Yes              No
+ │                │
+Return Data     Query DB
+ │                │
+ │          Store in Redis
+ └───────────┬──────────┘
+             ↓
+          Response
+```
+
+---
+
+## 6. Required Dependencies
+
+### Maven
+
+```xml
+<dependency>
+   <groupId>org.springframework.boot</groupId>
+   <artifactId>spring-boot-starter-cache</artifactId>
+</dependency>
+
+<dependency>
+   <groupId>org.springframework.boot</groupId>
+   <artifactId>spring-boot-starter-data-redis</artifactId>
+</dependency>
+```
+
+---
+
+## 7. Enable Caching
+
+Main class:
+
+```java
+@SpringBootApplication
+@EnableCaching
+public class Application {
+}
+```
+
+`@EnableCaching` Spring ke cache mechanism ko activate karta hai.
+
+---
+
+## 8. Redis Configuration
+
+### application.yml
+
+```yaml
+spring:
+  data:
+    redis:
+      host: localhost
+      port: 6379
+```
+
+Spring automatically Redis connection create kar dega.
+
+---
+
+## 9. Using `@Cacheable`
+
+Suppose DB call expensive hai.
+
+```java
+@Service
+public class UserService {
+
+    @Cacheable("users")
+    public User getUser(Long id) {
+
+        System.out.println("Fetching from DB");
+
+        return userRepository.findById(id)
+                .orElseThrow();
+    }
+}
+```
+
+---
+
+### First Call
+
+```java
+userService.getUser(1L);
+```
+
+Output:
+
+```text
+Fetching from DB
+```
+
+Data DB se aayega.
+
+Redis me store ho jayega.
+
+---
+
+### Second Call
+
+```java
+userService.getUser(1L);
+```
+
+Output:
+
+```text
+(no DB call)
+```
+
+Data Redis se return hoga.
+
+---
+
+## 10. Cache Key Generation
+
+By default:
+
+```java
+getUser(1L)
+```
+
+Key:
+
+```text
+users::1
+```
+
+Redis me:
+
+```text
+users::1
+      ↓
+User Object
+```
+
+---
+
+Custom Key:
+
+```java
+@Cacheable(
+  value = "users",
+  key = "#id"
+)
+```
+
+---
+
+## 11. Updating Cache using `@CachePut`
+
+Problem:
+
+```text
+DB Updated
+Cache Old Data
+```
+
+Data mismatch ho sakta hai.
+
+---
+
+Solution:
+
+```java
+@CachePut(value="users", key="#user.id")
+public User updateUser(User user){
+    return repository.save(user);
+}
+```
+
+Spring:
+
+```text
+Save DB
+   ↓
+Update Cache
+```
+
+---
+
+## 12. Removing Cache using `@CacheEvict`
+
+Suppose user delete ho gaya.
+
+```java
+@CacheEvict(value="users", key="#id")
+public void deleteUser(Long id){
+    repository.deleteById(id);
+}
+```
+
+Spring:
+
+```text
+Delete DB
+    ↓
+Remove Cache
+```
+
+---
+
+## 13. Clear Entire Cache
+
+```java
+@CacheEvict(
+  value = "users",
+  allEntries = true
+)
+public void clearCache() {
+}
+```
+
+Result:
+
+```text
+All User Cache Removed
+```
+
+---
+
+## 14. TTL (Time To Live)
+
+Cache forever store nahi karni chahiye.
+
+Example:
+
+```text
+Cache Expire After 10 Minutes
+```
+
+Redis automatically remove kar dega.
+
+Configuration:
+
+```java
+@Bean
+RedisCacheConfiguration cacheConfig() {
+
+    return RedisCacheConfiguration
+            .defaultCacheConfig()
+            .entryTtl(Duration.ofMinutes(10));
+}
+```
+
+---
+
+## 15. Internal Working
+
+Suppose:
+
+```java
+getUser(100)
+```
+
+called.
+
+### Step 1
+
+Spring Proxy intercept karega.
+
+```text
+@Cacheable
+```
+
+detect karega.
+
+---
+
+### Step 2
+
+Redis me check karega.
+
+```text
+users::100
+```
+
+---
+
+### Step 3
+
+#### Cache Hit
+
+```text
+Key Found
+```
+
+Return data.
+
+DB call nahi hogi.
+
+---
+
+#### Cache Miss
+
+```text
+Key Not Found
+```
+
+Method execute hoga.
+
+DB query chalegi.
+
+Result Redis me store hoga.
+
+Response return hoga.
+
+---
+
+Flow:
+
+```text
+Request
+   ↓
+Spring Cache Proxy
+   ↓
+Redis Check
+   ↓
+Hit? ─── Yes ──► Return Cached Data
+   │
+   No
+   ↓
+Execute Method
+   ↓
+Database
+   ↓
+Store In Redis
+   ↓
+Return Result
+```
+
+---
+
+## 16. Common Production Use Cases
+
+### Product Catalog
+
+```text
+Product Details
+```
+
+### User Profiles
+
+```text
+User Information
+```
+
+### Configuration Data
+
+```text
+Country List
+Currency List
+```
+
+### Dashboard Data
+
+```text
+Analytics
+Reports
+```
+
+### Frequently Accessed APIs
+
+```text
+Popular Searches
+Trending Products
+```
+
+---
+
+## 17. Important Interview Points
+
+* Redis is an in-memory key-value store.
+* Spring Cache abstraction provides caching support.
+* `@EnableCaching` enables caching.
+* `@Cacheable` stores method results in cache.
+* `@CachePut` updates cache entries.
+* `@CacheEvict` removes cache entries.
+* Redis significantly reduces database load.
+* TTL should be configured to avoid stale data.
+* Spring implements caching using AOP proxies.
+* Redis is commonly used in microservices and high-traffic systems.
+
+---
+
+## 18. Interview Answer (English)
+
+**"Caching in Spring Boot is commonly implemented using Redis and Spring Cache Abstraction. After adding the Redis and Cache dependencies, caching is enabled using `@EnableCaching`. The `@Cacheable` annotation stores method results in Redis and returns cached data for subsequent requests with the same key, reducing database calls and improving performance. `@CachePut` is used to update cache entries, while `@CacheEvict` removes stale data from the cache. In production systems, Redis is widely used because it is an in-memory datastore that provides very low latency and helps scale applications by reducing load on backend databases."**

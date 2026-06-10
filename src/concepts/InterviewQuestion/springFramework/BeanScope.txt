@@ -1,0 +1,429 @@
+# 21. What is the Difference Between Bean Scopes? (Singleton, Prototype, Request, Session)
+
+
+
+## Bean Scope Kya Hota Hai?
+
+**Bean Scope decide karta hai ki Spring container kitne objects (instances) create karega
+aur unki lifetime kya hogi.**
+
+Simple words me:
+
+Scope = Object kitni baar banega?
+        Aur kitni der tak zinda rahega?
+
+---
+
+# Real Life Example
+
+Socho ek hotel hai.
+
+### Singleton
+
+Hotel me sirf 1 Manager hai
+
+Chahe kitne bhi customers aayein, manager wahi rahega.
+
+### Prototype
+
+Har customer ko naya room diya jata hai
+
+Har request pe naya object.
+
+### Request
+
+Ek customer ke ek order ke liye ek waiter assign hua
+
+Request complete → waiter ka kaam khatam.
+
+### Session
+
+Jab tak customer hotel me stay kar raha hai,
+tab tak uska personal assistant same rahega.
+
+Session khatam → assistant bhi khatam.
+
+---
+
+# 1. Singleton Scope (Default)
+
+Agar aap koi scope specify nahi karte:
+
+@Service
+public class UserService {
+}
+
+Spring by default:
+
+@Scope("singleton")
+
+use karta hai.
+
+---
+
+## Internal Working
+
+Spring startup par:
+
+new UserService();
+
+sirf **ek baar** object banata hai.
+
+Spring Container
+      |
+      v
+UserService Object
+
+Ab jitni baar bean mangoge:
+
+@Autowired
+private UserService service1;
+
+@Autowired
+private UserService service2;
+
+Dono same object reference honge.
+
+System.out.println(service1 == service2);
+
+Output:
+
+true
+
+---
+
+## Example
+
+@Component
+public class Counter {
+
+    private int count = 0;
+
+    public void increment() {
+        count++;
+        System.out.println(count);
+    }
+}
+
+Call:
+
+counter.increment(); // 1
+counter.increment(); // 2
+counter.increment(); // 3
+
+Same object use ho raha hai.
+
+---
+
+## When to Use?
+
+✅ Services
+
+✅ Repositories
+
+✅ Utility Classes
+
+Most Spring beans singleton hote hain.
+
+---
+
+# 2. Prototype Scope
+
+Agar har baar naya object chahiye:
+
+@Component
+@Scope("prototype")
+public class UserBean {
+}
+
+---
+
+## Internal Working
+
+Har request par:
+
+context.getBean(UserBean.class);
+
+Spring:
+
+new UserBean();
+
+banayega.
+
+Phir dobara:
+
+context.getBean(UserBean.class);
+
+to phir:
+
+new UserBean();
+
+banayega.
+
+---
+
+## Example
+
+UserBean u1 = context.getBean(UserBean.class);
+UserBean u2 = context.getBean(UserBean.class);
+
+System.out.println(u1 == u2);
+
+Output:
+
+false
+
+---
+
+## Real World Example
+
+Shopping cart:
+
+User A → Cart A
+User B → Cart B
+
+Har user ka alag cart.
+
+---
+
+## Important Interview Point
+
+Spring prototype bean create karta hai.
+
+Lekin destroy nahi karta.
+
+Create → Yes
+Destroy → No
+
+Garbage Collector cleanup karega.
+
+---
+
+# 3. Request Scope
+
+Ye sirf Web Applications me use hota hai.
+
+@Component
+@RequestScope
+public class RequestBean {
+}
+
+Equivalent:
+
+@Scope(
+ value = WebApplicationContext.SCOPE_REQUEST
+)
+
+---
+
+## Internal Working
+
+Har HTTP Request ke liye ek naya bean.
+
+Request 1
+    |
+RequestBean #1
+
+Request 2
+    |
+RequestBean #2
+
+Request 3
+    |
+RequestBean #3
+
+---
+
+## Example
+
+User hits:
+
+GET /users
+
+Bean create.
+
+Response return.
+
+Bean destroy.
+
+---
+
+## Real World Example
+
+Restaurant me:
+
+Customer order deta hai
+Waiter assign hota hai
+Order complete
+Waiter free
+
+---
+
+# 4. Session Scope
+
+Session ke duration tak bean alive rehta hai.
+
+@Component
+@SessionScope
+public class UserSession {
+}
+
+---
+
+## Internal Working
+
+User login:
+
+Session Created
+
+Bean create:
+
+UserSession Bean
+
+Ab user 20 requests bheje:
+
+Request 1
+Request 2
+Request 3
+Request 4
+
+Sab same bean use karenge.
+
+---
+
+User logout:
+
+Session Destroyed
+
+Bean bhi destroy.
+
+---
+
+## Example
+
+@SessionScope
+@Component
+public class ShoppingCart {
+
+    private List<String> items;
+}
+
+User jab tak login hai:
+
+Cart same rahega
+
+---
+
+# Scope Comparison
+
+| Scope     | Objects Created    | Lifetime                  |
+| --------- | ------------------ | ------------------------- |
+| Singleton | 1                  | Application shutdown tak  |
+| Prototype | Har request pe new | GC tak                    |
+| Request   | 1 per HTTP Request | Request complete hone tak |
+| Session   | 1 per User Session | Session expire hone tak   |
+
+---
+
+# Visualization
+
+Singleton
+
+Application
+    |
+    +---- Same Bean
+    +---- Same Bean
+    +---- Same Bean
+
+Prototype
+
+Request 1 -> Bean A
+Request 2 -> Bean B
+Request 3 -> Bean C
+
+Request Scope
+
+HTTP Request
+      |
+      v
+Request Bean
+      |
+Request End
+      |
+Destroy
+
+Session Scope
+
+Login
+   |
+Session Bean
+   |
+Request 1
+Request 2
+Request 3
+   |
+Logout
+   |
+Destroy
+
+---
+
+# Common Interview Follow-up
+
+### Q1: Default Bean Scope Kya Hai?
+
+Answer:
+
+Singleton
+
+---
+
+### Q2: Are Singleton Beans Thread Safe?
+
+❌ Not necessarily.
+
+@Service
+public class CounterService {
+
+    private int count = 0;
+}
+
+Multiple threads same bean access kar sakte hain.
+
+Synchronization khud handle karna padega.
+
+---
+
+### Q3: Can We Inject Prototype Bean into Singleton Bean?
+
+Yes, but tricky.
+
+@Service
+public class UserService {
+
+    @Autowired
+    private PrototypeBean bean;
+}
+
+Yahan prototype bean sirf **ek baar inject hoga** startup par.
+
+Har call pe naya object nahi milega.
+
+Naya object chahiye to use:
+
+ObjectProvider<PrototypeBean>
+
+ya
+
+ApplicationContext.getBean()
+
+---
+
+# Interview Answer (Short)
+
+> Bean Scope defines how many instances of a bean Spring creates and how long they live.
+`Singleton` (default) creates one bean per Spring container and shares it across the application.
+`Prototype` creates a new bean every time it is requested. `Request` scope creates one bean per HTTP
+ request and destroys it when the request ends. `Session` scope creates one bean per user session and
+ keeps it alive until the session expires. Singleton is the most commonly used scope for services and repositories,
+ while Request and Session scopes are mainly used in web applications.

@@ -1,0 +1,417 @@
+18. **What is the difference between `@Component`, `@Service`, and `@Repository`?** Why use the specialized ones?
+## `@Component`, `@Service`, and `@Repository` - Differences and Specializations
+
+All three are **stereotype annotations** in Spring that make classes eligible for component scanning
+and automatic bean registration. They serve the same core purpose but provide **semantic distinction**
+and **specialized behavior**.
+
+## Quick Comparison
+
+| Annotation | Layer | Special Behavior | When to Use |
+|------------|-------|------------------|--------------|
+| `@Component` | Generic | None | Generic POJOs, utility classes |
+| `@Service` | Service/Business | None (semantic only) | Business logic, service implementations |
+| `@Repository` | Data Access | **Persistence exception translation** | DAOs, database access classes |
+
+## 1. `@Component` - Generic Component
+
+The **base stereotype** that others are meta-annotated with.
+
+@Component
+public class EmailValidator {
+    public boolean isValid(String email) {
+        // validation logic
+        return email != null && email.contains("@");
+    }
+}
+
+## 2. `@Service` - Business Service
+
+**Semantic marker** for business logic layer with no additional technical behavior.
+
+@Service
+public class UserService {
+    @Autowired
+    private UserRepository userRepository;
+
+    @Transactional
+    public User createUser(String name, String email) {
+        User user = new User(name, email);
+        return userRepository.save(user);
+    }
+}
+
+## 3. `@Repository` - Data Access Object
+
+**Exception translation** - Converts database-specific exceptions into Spring's `DataAccessException` hierarchy.
+
+@Repository
+public class UserRepository {
+    @PersistenceContext
+    private EntityManager entityManager;
+
+    public User save(User user) {
+        try {
+            entityManager.persist(user);
+            return user;
+        } catch (PersistenceException e) {
+            // Automatically translated to Spring DataAccessException
+            throw e; // Actually gets translated by Spring
+        }
+    }
+}
+
+## The Critical Difference: Exception Translation
+
+### Without `@Repository`
+
+@Component  // or @Service
+public class UserDao {
+    @PersistenceContext
+    private EntityManager em;
+
+    public User findById(Long id) {
+        try {
+            return em.find(User.class, id);
+        } catch (IllegalArgumentException e) {
+            // Raw JPA exception - database-specific
+            // Need to handle/know JPA exception types
+            throw e;
+        }
+    }
+}
+
+### With `@Repository`
+
+@Repository  // ✅ Exception translation enabled
+public class UserRepository {
+    @PersistenceContext
+    private EntityManager em;
+
+    public User findById(Long id) {
+        return em.find(User.class, id);
+        // Any PersistenceException is automatically wrapped in Spring's
+        // DataAccessException hierarchy
+    }
+}
+
+### Translation Example
+
+@Service
+public class UserService {
+    @Autowired
+    private UserRepository userRepository;
+
+    public void updateUser(Long id, UserData data) {
+        try {
+            userRepository.update(id, data);
+        } catch (DataAccessException e) {  // ← Unified exception!
+            // Works for Hibernate, JPA, JDBC, MongoDB, etc.
+            log.error("Database error: {}", e.getMessage());
+            throw new BusinessException("User update failed", e);
+        }
+    }
+}
+
+## Meta-annotation Relationship
+
+All three share the same base:
+
+// @Component definition
+@Component
+public @interface Component {
+    String value() default "";
+}
+
+// @Service is meta-annotated with @Component
+@Component  // ← This makes Service a Spring bean
+public @interface Service {
+    @AliasFor(annotation = Component.class)
+    String value() default "";
+}
+
+// @Repository is meta-annotated with @Component
+@Component  // ← This makes Repository a Spring bean
+public @interface Repository {
+    @AliasFor(annotation = Component.class)
+    String value() default "";
+}
+```
+
+## Practical Examples with Exception Translation
+
+### Example 1: Hibernate-specific vs Generic Exception
+
+@Repository
+public class ProductRepository {
+    @Autowired
+    private SessionFactory sessionFactory;
+
+    public Product findProduct(Long id) {
+        Session session = sessionFactory.getCurrentSession();
+        try {
+            return session.get(Product.class, id);
+        } catch (HibernateException e) {
+            // HibernateException gets translated to Spring DataAccessException
+            // So callers can handle generically
+            throw e;
+        }
+    }
+}
+
+// Service layer - unified handling
+@Service
+public class ProductService {
+    @Autowired
+    private ProductRepository productRepository;
+
+    public Product getProduct(Long id) {
+        try {
+            return productRepository.findProduct(id);
+        } catch (DataAccessException e) {
+            // Works regardless of underlying DB or ORM
+            throw new ProductNotFoundException("Product " + id + " not found", e);
+        }
+    }
+}
+
+### Example 2: JDBC Exception Translation
+
+@Repository
+public class JdbcUserRepository {
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
+
+    public User findByEmail(String email) {
+        try {
+            return jdbcTemplate.queryForObject(
+                "SELECT * FROM users WHERE email = ?",
+                new BeanPropertyRowMapper<>(User.class),
+                email
+            );
+        } catch (DataAccessException e) {
+            // Already wrapped, but @Repository ensures consistent behavior
+            log.error("Database error for email: {}", email, e);
+            throw new UserNotFoundException("User not found with email: " + email, e);
+        }
+    }
+}
+
+## Why Use Specialized Annotations?
+
+### 1. **Clear Architectural Boundaries**
+
+// Clear layer responsibilities
+@Controller    // Web layer
+public class UserController { }
+
+@Service        // Business layer
+public class UserService { }
+
+@Repository     // Data layer
+public class UserRepository { }
+
+// A colleague immediately knows where to look for business logic vs data access
+
+### 2. **AOP Pointcut Targeting**
+
+@Aspect
+@Component
+public class LoggingAspect {
+
+    // Target only service layer methods
+    @Around("@within(org.springframework.stereotype.Service)")
+    public Object logServiceMethod(ProceedingJoinPoint pjp) throws Throwable {
+        log.info("Service method called: {}", pjp.getSignature());
+        return pjp.proceed();
+    }
+
+    // Target only repository layer with different behavior
+    @Around("@within(org.springframework.stereotype.Repository)")
+    public Object monitorQueryPerformance(ProceedingJoinPoint pjp) throws Throwable {
+        long start = System.nanoTime();
+        try {
+            return pjp.proceed();
+        } finally {
+            long duration = System.nanoTime() - start;
+            if (duration > 1_000_000) { // > 1ms
+                log.warn("Slow query: {} took {} ms", pjp.getSignature(), duration / 1_000_000);
+            }
+        }
+    }
+}
+
+### 3. **Framework Integration**
+
+Spring and other frameworks use these annotations for special handling:
+
+// Spring Data JPA automatically implements Repository interfaces
+@Repository
+public interface UserRepository extends JpaRepository<User, Long> {
+    // Spring Data automatically creates proxy with exception translation
+    Optional<User> findByEmail(String email);
+}
+
+### 4. **Component Scanning Filtering**
+
+@Configuration
+@ComponentScan(
+    basePackages = "com.myapp",
+    includeFilters = @Filter(
+        type = FilterType.ANNOTATION,
+        value = Service.class  // Only scan @Service classes
+    )
+)
+public class ServiceOnlyConfig {
+    // Only @Service annotated beans will be registered
+}
+
+## When to Use Which?
+
+### Use `@Component` when:
+
+// Utility classes with no clear layer
+@Component
+public class StringUtils {
+    public String capitalize(String input) {
+        return input.substring(0, 1).toUpperCase() + input.substring(1);
+    }
+}
+
+// Adapter/Wrapper classes
+@Component
+public class LegacySystemAdapter implements ExternalSystem {
+    // Adapter implementation
+}
+
+// Helper/Support classes
+@Component
+public class CacheManager {
+    private final Map<String, Object> cache = new ConcurrentHashMap<>();
+    // ...
+}
+
+### Use `@Service` when:
+
+// Business logic orchestration
+@Service
+public class OrderService {
+    @Autowired
+    private OrderRepository orderRepository;
+    @Autowired
+    private PaymentService paymentService;
+    @Autowired
+    private InventoryService inventoryService;
+
+    @Transactional
+    public Order createOrder(OrderRequest request) {
+        // Complex business rules
+        validateOrder(request);
+        reserveInventory(request);
+        processPayment(request);
+        return saveOrder(request);
+    }
+}
+
+### Use `@Repository` when:
+
+// ANY database access (JPA, JDBC, MongoDB, Redis, etc.)
+@Repository
+public class OrderRepository {
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
+
+    @Autowired
+    private MongoTemplate mongoTemplate;  // Multiple DBs
+
+    public Order findById(Long id) {
+        // Gets exception translation automatically
+        return jdbcTemplate.queryForObject("SELECT * FROM orders WHERE id = ?",
+            new BeanPropertyRowMapper<>(Order.class), id);
+    }
+}
+
+## Special Case: Spring Boot Testing
+
+// @DataJpaTest only scans @Repository components
+@DataJpaTest
+public class UserRepositoryTest {
+    @Autowired
+    private UserRepository userRepository;  // ✅ Works
+
+    @Autowired
+    private UserService userService;  // ❌ Not scanned because not @Repository
+}
+
+// @WebMvcTest only scans @Controller components
+@WebMvcTest(UserController.class)
+public class UserControllerTest {
+    @Autowired
+    private UserController controller;  // ✅ Works
+
+    @MockBean
+    private UserService service;  // Mock needed because @Service not scanned
+}
+
+## Common Misconceptions
+
+### ❌ Misconception 1: Only `@Repository` works with JPA
+
+// This works technically, but violates best practices
+@Component
+public class UserDao {
+    @PersistenceContext
+    private EntityManager em;  // Still works
+}
+
+// But you lose exception translation!
+
+### ❌ Misconception 2: `@Service` adds transaction management
+
+@Service  // Does NOT add @Transactional
+public class UserService {
+    // Must explicitly add @Transactional if needed
+    @Transactional
+    public void updateUser() { }
+}
+
+### ❌ Misconception 3: Performance differences
+
+All three have identical bean creation performance - no runtime overhead difference.
+
+## Best Practices Summary
+
+| Practice | Recommendation |
+|----------|---------------|
+| **Be explicit** | Use specific annotations based on layer |
+| **Always use `@Repository` for DAOs** | Get automatic exception translation |
+| **Use `@Service` for business logic** | Clear intent, better AOP targeting |
+| **Reserve `@Component` for generic classes** | Utilities, adapters, helpers |
+| **Never use `@Component` for services/DAOs** | Loses specialization benefits |
+
+## Exception Translation Hierarchy
+
+PersistenceException (JPA/Hibernate specific)
+         ↓
+DataAccessException (Spring generic)
+    ├── CannotGetJdbcConnectionException
+    ├── DuplicateKeyException
+    ├── DataIntegrityViolationException
+    ├── EmptyResultDataAccessException
+    ├── IncorrectResultSizeDataAccessException
+    └── ... (many more specific exceptions)
+
+## Summary Table
+
+| Feature | @Component | @Service | @Repository |
+|---------|------------|----------|-------------|
+| **Spring bean registration** | ✅ | ✅ | ✅ |
+| **Component scanning** | ✅ | ✅ | ✅ |
+| **Exception translation** | ❌ | ❌ | ✅ |
+| **Semantic meaning** | Generic | Business layer | Data layer |
+| **AOP pointcut target** | Possible | Common | Common |
+| **Framework special handling** | No | Some (e.g., Spring Data) | Yes (Spring Data, JPA) |
+
+**Key takeaway**: Use `@Repository` for all database access classes to get automatic exception translation.
+ Use `@Service` for business logic to clearly indicate layer boundaries. Reserve `@Component`
+ for truly generic components that don't fit other categories.
