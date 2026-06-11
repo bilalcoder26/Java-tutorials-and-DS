@@ -53,9 +53,9 @@ public class Employee {
     public static void main(String[] args) {
         List<Employee> list = Arrays.asList(
                 new Employee("A", "HR",500),
-                new Employee("B", "IT",1000),
+                new Employee("B", "IT",100000),
                 new Employee("C", "IT",2000),
-                new Employee("D", "HR",9000),
+                new Employee("D", "HR",90000),
                 new Employee("E", "Finance",100)
         );
 
@@ -123,6 +123,8 @@ public class Employee {
                         (e1, e2) -> e1.getSalary() > e2.getSalary() ? e1 : e2
                 ));
         System.out.println("Highest paid (without Optional): " + highestWithoutOpt);
+
+
      }
 
 
