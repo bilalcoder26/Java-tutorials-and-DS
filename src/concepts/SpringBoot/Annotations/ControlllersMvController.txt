@@ -1,0 +1,213 @@
+### `@Controller` in Spring MVC
+
+`@Controller` is a Spring annotation used to mark a class as a **web controller** in the
+MVC (Model-View-Controller) architecture.
+It handles incoming HTTP requests, processes them, and returns a **view name** (such as a JSP,
+Thymeleaf page, etc.) along with model data.
+
+---
+
+## MVC Flow
+
+Client Request
+      |
+      v
+DispatcherServlet
+      |
+      v
+@Controller
+      |
+      +--> Business Logic (Service Layer)
+      |
+      +--> Model Data
+      |
+      v
+View Resolver
+      |
+      v
+HTML/JSP/Thymeleaf Page
+      |
+      v
+Response to Client
+
+---
+
+## Example
+
+### Controller
+
+import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
+import org.springframework.web.bind.annotation.GetMapping;
+
+@Controller
+public class HomeController {
+
+    @GetMapping("/home")
+    public String home(Model model) {
+
+        model.addAttribute("message", "Welcome to Spring MVC");
+
+        return "home"; // View name
+    }
+}
+
+### View (home.jsp)
+
+<html>
+<body>
+    <h1>${message}</h1>
+</body>
+</html>
+
+### Output
+
+Welcome to Spring MVC
+
+---
+
+## What Happens Internally?
+
+When a request comes to:
+
+GET /home
+
+1. `DispatcherServlet` receives the request.
+2. It finds the matching controller method.
+3. `home()` method executes.
+4. Data is added to the `Model`.
+5. `"home"` is returned.
+6. View Resolver maps `"home"` to:
+
+/home.jsp
+
+or
+
+templates/home.html
+
+7. HTML page is rendered and sent back.
+
+---
+
+## `@Controller` vs `@RestController`
+
+### `@Controller`
+
+Returns a **View**
+
+@Controller
+public class UserController {
+
+    @GetMapping("/user")
+    public String user() {
+        return "user";
+    }
+}
+```
+
+Output:
+
+user.jsp
+
+or
+
+user.html
+
+---
+
+### `@RestController`
+
+Returns **JSON/XML directly**
+
+@RestController
+public class UserController {
+
+    @GetMapping("/user")
+    public String user() {
+        return "Bilal";
+    }
+}
+
+Output:
+
+"Bilal"
+
+`@RestController` is equivalent to:
+
+@Controller
+@ResponseBody
+
+---
+
+## Returning Data from `@Controller`
+
+### Using Model
+
+@GetMapping("/profile")
+public String profile(Model model) {
+
+    model.addAttribute("name", "Bilal");
+    model.addAttribute("role", "Developer");
+
+    return "profile";
+}
+
+View:
+
+Name: Bilal
+Role: Developer
+```
+
+---
+
+## Common Annotations Used with `@Controller`
+
+### `@GetMapping`
+
+@GetMapping("/users")
+
+Handles GET requests.
+
+---
+
+### `@PostMapping`
+
+@PostMapping("/users")
+
+Handles POST requests.
+
+---
+
+### `@RequestParam`
+
+@GetMapping("/search")
+public String search(@RequestParam String keyword) {
+    return "result";
+}
+
+Request:
+
+/search?keyword=spring
+
+---
+
+### `@PathVariable`
+
+@GetMapping("/users/{id}")
+public String getUser(@PathVariable Long id) {
+    return "user";
+}
+
+Request:
+
+/users/101
+
+---
+
+## Interview Answer (Short)
+
+> `@Controller` is a Spring MVC stereotype annotation used to mark a class as a web controller.
+It handles HTTP requests, interacts with the service layer, adds data to the Model, and returns a
+view name that is resolved by the View Resolver. Unlike `@RestController`, which returns data directly
+as JSON/XML, `@Controller` is primarily used for server-side rendered web applications such as JSP or
+Thymeleaf.

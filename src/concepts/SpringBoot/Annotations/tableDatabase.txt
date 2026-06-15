@@ -1,0 +1,309 @@
+# `@Table` in Hibernate/JPA
+
+`@Table` is a JPA annotation used to specify **which database table an entity maps to** and
+to configure table-level details such as:
+
+* Table name
+* Schema
+* Catalog
+* Unique constraints
+* Indexes
+
+It is used together with `@Entity`.
+
+---
+
+## Basic Example
+
+import jakarta.persistence.Entity;
+import jakarta.persistence.Table;
+
+@Entity
+@Table(name = "users")
+public class User {
+
+    @Id
+    private Long id;
+
+    private String name;
+}
+```
+
+Database Table:
+
+users
+----------------
+id
+name
+
+Here:
+
+* `@Entity` → Marks the class as a persistent entity.
+* `@Table(name = "users")` → Maps the entity to the `users` table.
+
+---
+
+# What Happens Without `@Table`?
+
+@Entity
+public class User {
+}
+
+Hibernate automatically uses the class name as the table name.
+
+USER
+
+or depending on naming strategy:
+
+user
+
+or
+
+users
+
+So `@Table` is optional unless you want custom mapping.
+
+---
+
+# Custom Table Name
+
+@Entity
+@Table(name = "tbl_users")
+public class User {
+}
+
+Database:
+
+tbl_users
+
+Instead of:
+
+user
+
+---
+
+# Mapping to a Specific Schema
+
+### Example
+
+@Entity
+@Table(
+    name = "users",
+    schema = "admin"
+)
+public class User {
+}
+
+Generated SQL:
+
+SELECT *
+FROM admin.users;
+
+Useful when a database contains multiple schemas.
+
+---
+
+# Unique Constraints
+
+Suppose email should be unique.
+
+@Entity
+@Table(
+    name = "users",
+    uniqueConstraints = {
+        @UniqueConstraint(
+            name = "uk_user_email",
+            columnNames = {"email"}
+        )
+    }
+)
+public class User {
+
+    @Id
+    private Long id;
+
+    private String email;
+}
+
+Generated SQL:
+
+ALTER TABLE users
+ADD CONSTRAINT uk_user_email
+UNIQUE(email);
+
+---
+
+# Composite Unique Constraint
+
+@Entity
+@Table(
+    uniqueConstraints = {
+        @UniqueConstraint(
+            columnNames = {
+                "first_name",
+                "last_name"
+            }
+        )
+    }
+)
+public class User {
+}
+
+Database won't allow:
+
+John Smith
+John Smith
+
+twice.
+
+---
+
+# Indexes
+
+Indexes improve query performance.
+
+@Entity
+@Table(
+    name = "users",
+    indexes = {
+        @Index(
+            name = "idx_email",
+            columnList = "email"
+        )
+    }
+)
+public class User {
+}
+
+Generated SQL:
+
+CREATE INDEX idx_email
+ON users(email);
+
+---
+
+# Multiple Indexes
+
+@Table(
+    name = "users",
+    indexes = {
+        @Index(
+            name = "idx_email",
+            columnList = "email"
+        ),
+        @Index(
+            name = "idx_name",
+            columnList = "name"
+        )
+    }
+)
+
+---
+
+# Complete Example
+
+@Entity
+@Table(
+    name = "users",
+    schema = "public",
+    uniqueConstraints = {
+        @UniqueConstraint(
+            name = "uk_email",
+            columnNames = "email"
+        )
+    },
+    indexes = {
+        @Index(
+            name = "idx_name",
+            columnList = "name"
+        )
+    }
+)
+public class User {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    private String name;
+
+    private String email;
+}
+
+---
+
+# `@Entity` vs `@Table`
+
+| Annotation | Purpose                            |
+| ---------- | ---------------------------------- |
+| `@Entity`  | Marks class as a persistent entity |
+| `@Table`   | Configures database table mapping  |
+
+Example:
+
+@Entity
+@Table(name = "users")
+public class User {
+}
+
+* `@Entity` → Hibernate manages this class.
+* `@Table` → Maps it to the `users` table.
+
+---
+
+# Common Interview Questions
+
+### Q: Is `@Table` mandatory?
+
+No.
+
+@Entity
+public class User {
+}
+
+Hibernate will use the class name as the table name.
+
+---
+
+### Q: Can we use `@Table` without `@Entity`?
+
+No.
+
+@Table(name = "users")
+public class User {
+}
+
+This is not a JPA entity and Hibernate will ignore it.
+
+---
+
+### Q: What is the difference between `@Table` and `@Column`?
+
+| Annotation | Maps                   |
+| ---------- | ---------------------- |
+| `@Table`   | Class → Database Table |
+| `@Column`  | Field → Table Column   |
+
+Example:
+
+@Entity
+@Table(name = "users")
+public class User {
+
+    @Column(name = "user_name")
+    private String name;
+}
+
+Mapping:
+
+User class      -> users table
+name field      -> user_name column
+
+---
+
+# Interview Answer (Short)
+
+> `@Table` is a JPA annotation used with `@Entity` to define the database table that an entity maps to.
+It allows customization of the table name, schema, catalog, unique constraints, and indexes.
+If `@Table` is not specified, Hibernate uses the entity class name as the default table name.
+`@Table` works at the class level, while `@Column` is used for individual field-to-column mappings.

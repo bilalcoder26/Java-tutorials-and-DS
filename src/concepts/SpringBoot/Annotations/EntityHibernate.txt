@@ -1,0 +1,374 @@
+# `@Entity` in Hibernate/JPA
+
+`@Entity` is a JPA annotation used to mark a Java class as a **persistent entity**.
+An entity represents a table in the database, and each object of the entity corresponds to a row in that table.
+
+---
+
+## Basic Example
+
+import jakarta.persistence.Entity;
+import jakarta.persistence.Id;
+
+@Entity
+public class User {
+
+    @Id
+    private Long id;
+
+    private String name;
+
+    private String email;
+
+    // Getters, Setters
+}
+
+Database Table:
+
+USER
+---------------------
+ID      NAME    EMAIL
+1       Bilal   bilal@gmail.com
+2       Ahmed   ahmed@gmail.com
+
+Each `User` object maps to one row in the `USER` table.
+
+---
+
+# What Does `@Entity` Do?
+
+When Spring Boot starts:
+
+1. Hibernate scans for `@Entity` classes.
+2. Creates metadata about the entity.
+3. Maps the class to a database table.
+4. Handles CRUD operations automatically.
+
+User user = new User();
+user.setName("Bilal");
+
+userRepository.save(user);
+
+Hibernate converts it into:
+
+INSERT INTO USER (NAME)
+VALUES ('Bilal');
+
+---
+
+# `@Entity` Requirements
+
+### 1. Must Have a Primary Key
+
+Every entity must have an `@Id`.
+
+@Id
+private Long id;
+
+Without it:
+
+No identifier specified for entity
+
+---
+
+### 2. Must Have a No-Argument Constructor
+
+@Entity
+public class User {
+
+    public User() {
+    }
+}
+
+Hibernate uses reflection to create objects.
+
+---
+
+### 3. Should Not Be Final
+
+❌ Avoid:
+
+public final class User {
+}
+
+Hibernate often creates proxy subclasses for lazy loading.
+
+---
+
+# Mapping Table Name
+
+By default:
+
+@Entity
+public class User {
+}
+
+Maps to:
+
+USER
+
+Custom table name:
+
+@Entity
+@Table(name = "users")
+public class User {
+}
+
+Maps to:
+
+users
+
+---
+
+# Primary Key Generation
+
+## Auto Increment
+
+@Id
+@GeneratedValue(strategy = GenerationType.IDENTITY)
+private Long id;
+
+SQL:
+
+id BIGINT AUTO_INCREMENT
+
+---
+
+## Sequence
+
+@Id
+@GeneratedValue(strategy = GenerationType.SEQUENCE)
+private Long id;
+
+Used commonly in databases like Oracle and PostgreSQL.
+
+---
+
+## UUID (Hibernate 6+)
+
+@Id
+@GeneratedValue(strategy = GenerationType.UUID)
+private UUID id;
+
+Example:
+
+550e8400-e29b-41d4-a716-446655440000
+
+---
+
+# Column Mapping
+
+@Entity
+public class User {
+
+    @Id
+    private Long id;
+
+    @Column(name = "user_name")
+    private String name;
+}
+
+Database:
+
+user_name
+
+maps to
+
+name
+
+---
+
+# Constraints
+
+@Column(
+    nullable = false,
+    unique = true,
+    length = 100
+)
+private String email;
+
+Generates:
+
+EMAIL VARCHAR(100)
+NOT NULL
+UNIQUE
+
+---
+
+# Entity Lifecycle States
+
+## 1. Transient
+
+Object exists only in memory.
+
+User user = new User();
+user.setName("Bilal");
+
+Not associated with Hibernate.
+
+---
+
+## 2. Persistent (Managed)
+
+entityManager.persist(user);
+
+Hibernate tracks changes.
+
+---
+
+## 3. Detached
+
+entityManager.detach(user);
+
+No longer managed by Hibernate.
+
+---
+
+## 4. Removed
+
+entityManager.remove(user);
+
+Marked for deletion.
+
+---
+
+# Relationships
+
+## One-to-One
+
+@OneToOne
+private Address address;
+
+---
+
+## One-to-Many
+
+@OneToMany(mappedBy = "user")
+private List<Order> orders;
+
+One user → many orders.
+
+---
+
+## Many-to-One
+
+@ManyToOne
+@JoinColumn(name = "user_id")
+private User user;
+
+Many orders → one user.
+
+---
+
+## Many-to-Many
+
+@ManyToMany
+private List<Role> roles;
+
+Many users ↔ many roles.
+
+---
+
+# Example with Spring Data JPA
+
+### Entity
+
+@Entity
+@Table(name = "users")
+public class User {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    private String name;
+
+    private String email;
+}
+
+### Repository
+
+@Repository
+public interface UserRepository
+        extends JpaRepository<User, Long> {
+}
+
+### Service
+
+@Service
+public class UserService {
+
+    @Autowired
+    private UserRepository repository;
+
+    public User save(User user) {
+        return repository.save(user);
+    }
+}
+
+---
+
+# `@Entity` vs `@Table`
+
+| Annotation | Purpose                          |
+| ---------- | -------------------------------- |
+| `@Entity`  | Marks class as JPA entity        |
+| `@Table`   | Specifies database table details |
+
+Example:
+
+@Entity
+@Table(name = "users")
+public class User {
+}
+
+* `@Entity` → Persistent class
+* `@Table` → Maps to `users` table
+
+---
+
+# Common Interview Questions
+
+### Q: Can an entity exist without `@Table`?
+
+Yes.
+
+@Entity
+public class User {
+}
+
+Hibernate uses the class name as the table name by default.
+
+---
+
+### Q: Why is `@Id` mandatory?
+
+Hibernate needs a unique identifier to:
+
+* Track entities
+* Update records
+* Delete records
+* Manage persistence context
+
+---
+
+### Q: Why is a no-args constructor required?
+
+Hibernate creates entity objects using reflection.
+
+---
+
+### Q: Can an entity be final?
+
+Technically possible in some cases, but not recommended because Hibernate uses proxy classes for lazy loading.
+
+---
+
+# Interview Answer (Short)
+
+> `@Entity` is a JPA annotation that marks a Java class as a persistent entity mapped to a database table.
+Each entity instance represents a row in the table. Every entity must have a primary key defined using
+`@Id`, and typically includes a no-argument constructor. Hibernate uses entity metadata
+to perform ORM (Object Relational Mapping), automatically converting Java objects into SQL
+operations such as INSERT, UPDATE, DELETE, and SELECT. It also supports relationships like
+One-to-One, One-to-Many, Many-to-One, and Many-to-Many.

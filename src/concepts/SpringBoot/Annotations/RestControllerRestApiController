@@ -1,0 +1,311 @@
+# `@RestController` in Spring Boot
+
+`@RestController` is a Spring annotation used to create **RESTful web services**.
+It handles HTTP requests and returns data directly in the response body, typically as **JSON** or **XML**,
+instead of returning a view.
+
+It is the most commonly used controller type in modern Spring Boot applications.
+
+---
+
+## Definition
+
+@RestController
+public class UserController {
+}
+
+Internally, it is a combination of:
+
+@Controller
+@ResponseBody
+
+@RestController
+=
+@Controller + @ResponseBody
+
+* `@Controller` → Marks the class as a Spring MVC controller.
+* `@ResponseBody` → Tells Spring to write the return value directly to the HTTP response body.
+
+---
+
+## Example
+
+### REST Controller
+
+@RestController
+@RequestMapping("/users")
+public class UserController {
+
+    @GetMapping("/{id}")
+    public User getUser(@PathVariable Long id) {
+
+        return new User(
+                id,
+                "Bilal Ahmed",
+                "bilal@gmail.com"
+        );
+    }
+}
+
+### User Class
+
+public class User {
+
+    private Long id;
+    private String name;
+    private String email;
+
+    public User(Long id, String name, String email) {
+        this.id = id;
+        this.name = name;
+        this.email = email;
+    }
+
+    // Getters and Setters
+}
+
+### Request
+
+GET /users/1
+
+### Response
+
+{
+  "id": 1,
+  "name": "Bilal Ahmed",
+  "email": "bilal@gmail.com"
+}
+
+Spring automatically converts the Java object to JSON using the Jackson library.
+
+---
+
+# Request Flow
+
+Client
+   |
+HTTP Request
+   |
+   v
+DispatcherServlet
+   |
+   v
+@RestController
+   |
+Service Layer
+   |
+Repository Layer
+   |
+Database
+   |
+   v
+Java Object
+   |
+Jackson
+   |
+JSON Response
+   |
+Client
+
+---
+
+# Common HTTP Methods
+
+## GET
+
+Retrieve data.
+
+@GetMapping("/{id}")
+public User getUser(@PathVariable Long id) {
+    return userService.findById(id);
+}
+
+---
+
+## POST
+
+Create data.
+
+@PostMapping
+public User createUser(@RequestBody User user) {
+    return userService.save(user);
+}
+
+Request:
+
+  "name": "Bilal",
+  "email": "bilal@gmail.com"
+}
+```
+
+---
+
+## PUT
+
+Update data.
+
+@PutMapping("/{id}")
+public User updateUser(
+        @PathVariable Long id,
+        @RequestBody User user) {
+
+    return userService.update(id, user);
+}
+
+---
+
+## DELETE
+
+Delete data.
+
+@DeleteMapping("/{id}")
+public void deleteUser(@PathVariable Long id) {
+    userService.delete(id);
+}
+
+---
+
+# Returning Different Types
+
+## String
+
+@GetMapping("/hello")
+public String hello() {
+    return "Hello World";
+}
+
+Response:
+
+"Hello World"
+
+---
+
+## Object
+
+@GetMapping("/user")
+public User user() {
+    return new User(1L, "Bilal", "bilal@gmail.com");
+}
+
+Response:
+
+{
+  "id": 1,
+  "name": "Bilal",
+  "email": "bilal@gmail.com"
+}
+
+---
+
+## List
+
+@GetMapping
+public List<User> getUsers() {
+    return userService.findAll();
+}
+
+Response:
+
+[
+  {
+    "id": 1,
+    "name": "Bilal"
+  },
+  {
+    "id": 2,
+    "name": "Ahmed"
+  }
+]
+
+---
+
+# Using `ResponseEntity`
+
+Provides full control over:
+
+* Status code
+* Headers
+* Response body
+
+@GetMapping("/{id}")
+public ResponseEntity<User> getUser(@PathVariable Long id) {
+
+    User user = userService.findById(id);
+
+    return ResponseEntity.ok(user);
+}
+
+---
+
+### Custom Status
+
+@PostMapping
+public ResponseEntity<User> createUser(
+        @RequestBody User user) {
+
+    User saved = userService.save(user);
+
+    return ResponseEntity.status(HttpStatus.CREATED)
+                         .body(saved);
+}
+
+Response:
+
+201 Created
+
+---
+
+# `@Controller` vs `@RestController`
+
+| Feature               | `@Controller`  | `@RestController`   |
+| --------------------- | -------------- | ------------------- |
+| Purpose               | MVC Web App    | REST API            |
+| Returns               | View Name      | JSON/XML/Data       |
+| Uses View Resolver    | Yes            | No                  |
+| Needs `@ResponseBody` | Yes            | No                  |
+| Common Use            | JSP, Thymeleaf | Microservices, APIs |
+
+Example:
+
+### `@Controller`
+
+@Controller
+public class HomeController {
+
+    @GetMapping("/home")
+    public String home() {
+        return "home";
+    }
+}
+
+Returns:
+
+home.jsp
+
+---
+
+### `@RestController`
+
+@RestController
+public class HomeController {
+
+    @GetMapping("/home")
+    public String home() {
+        return "Welcome";
+    }
+}
+
+Returns:
+
+"Welcome"
+
+---
+
+# Interview Answer (2-Minute Version)
+
+> `@RestController` is a Spring Boot annotation used to build REST APIs.
+It combines `@Controller` and `@ResponseBody`, meaning all methods return data directly in the HTTP
+response body rather than a view. Spring automatically serializes Java objects into JSON using Jackson.
+It is commonly used in microservices and backend APIs along with annotations such as `@GetMapping`,
+`@PostMapping`, `@PutMapping`, and `@DeleteMapping`. For advanced response handling, we typically return
+`ResponseEntity` to control HTTP status codes, headers, and response bodies.

@@ -1,0 +1,8 @@
+43. **Observer Pattern:** Implement a simple Event Bus where multiple listeners react to a "UserRegistered" event.
+ek event fire kare --> userRegistered
+Multiple listeners
+    Email service
+    SMS service
+    Analytics service
+
+sabko notify kare automatically

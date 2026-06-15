@@ -1,0 +1,352 @@
+ **Template Method:** Implement a "Data Parser" where the steps (Open, Parse, Close) are defined,
+    but the "Parse" logic varies for CSV vs JSON.
+
+    ## Template Method Pattern Kya Hota Hai?
+
+    **Template Method Pattern** ek behavioral design pattern hai jisme:
+
+    * Algorithm ka overall structure parent class define karti hai.
+    * Kuch steps common hote hain.
+    * Kuch steps subclasses apne hisab se implement karti hain.
+
+    ### Real Life Example
+
+    Tea aur Coffee banana:
+
+    **Common Steps:**
+
+    1. Water boil karo
+    2. Main ingredient add karo
+    3. Cup me pour karo
+
+    **Difference:**
+
+    * Tea me Tea Leaves add hongi
+    * Coffee me Coffee Powder add hoga
+
+    Overall process same hai, sirf ek step different hai.
+
+    Yahi Template Method Pattern hai.
+
+    ---
+
+    # Problem Statement
+
+    Hume Data Parser banana hai.
+
+    Har parser ke liye:
+
+    Open File
+       ↓
+    Parse Data
+       ↓
+    Close File
+
+    Open aur Close same rahenge.
+
+    Parse logic different hoga:
+
+    * CSV Parser → CSV parse karega
+    * JSON Parser → JSON parse karega
+
+    ---
+
+    # Step 1: Abstract Class (Template)
+
+    public abstract class DataParser {
+
+        // Template Method
+        public final void parseData() {
+            openFile();
+            parse();
+            closeFile();
+        }
+
+        private void openFile() {
+            System.out.println("Opening File...");
+        }
+
+        protected abstract void parse();
+
+        private void closeFile() {
+            System.out.println("Closing File...");
+        }
+    }
+
+    ### Important
+
+    public final void parseData()
+
+    `final` isliye lagaya hai taaki koi subclass algorithm ka flow change na kar sake.
+
+    Sabko ye sequence follow karna hoga:
+
+    Open
+     ↓
+    Parse
+     ↓
+    Close
+
+    ---
+
+    # Step 2: CSV Parser
+
+    public class CSVParser extends DataParser {
+
+        @Override
+        protected void parse() {
+            System.out.println("Parsing CSV Data...");
+        }
+    }
+
+    ---
+
+    # Step 3: JSON Parser
+
+    public class JSONParser extends DataParser {
+
+        @Override
+        protected void parse() {
+            System.out.println("Parsing JSON Data...");
+        }
+    }
+
+    ---
+
+    # Step 4: Client Code
+
+    public class Main {
+
+        public static void main(String[] args) {
+
+            DataParser csvParser = new CSVParser();
+            csvParser.parseData();
+
+            System.out.println("----------------");
+
+            DataParser jsonParser = new JSONParser();
+            jsonParser.parseData();
+        }
+    }
+
+    ---
+
+    # Output
+
+    Opening File...
+    Parsing CSV Data...
+    Closing File...
+
+    ----------------
+
+    Opening File...
+    Parsing JSON Data...
+    Closing File...
+
+    ---
+
+    # Flow Samjho
+
+    CSV Parser:
+
+    parseData()
+        ↓
+    openFile()
+        ↓
+    CSV parse()
+        ↓
+    closeFile()
+
+    JSON Parser:
+
+    parseData()
+        ↓
+    openFile()
+        ↓
+    JSON parse()
+        ↓
+    closeFile()
+
+    Common logic reuse ho rahi hai.
+
+    ---
+
+    # Ye `abstract parse()` Kyu Banaya?
+
+    Parent class ko pata hai:
+
+    Open
+    Parse
+    Close
+
+    Lekin actual parsing kaise hogi ye nahi pata.
+
+    Isliye:
+
+    protected abstract void parse();
+
+    Subclasses ko implement karna padega.
+
+    ---
+
+    # Real World Examples
+
+    ## 1. Spring Framework
+
+    Spring me:
+
+    JdbcTemplate
+
+    bahut famous example hai.
+
+    Aap sirf query execution logic dete ho.
+
+    Connection open/close Spring handle karta hai.
+
+    jdbcTemplate.query(...)
+
+    ---
+
+    ## 2. Servlet API
+
+    HttpServlet
+
+    Framework call karta hai:
+
+    service()
+
+    Aur internally:
+
+    doGet()
+    doPost()
+
+    invoke karta hai.
+
+    Template Method Pattern.
+
+    ---
+
+    ## 3. JUnit Tests
+
+    @BeforeEach
+    @Test
+    @AfterEach
+
+    Execution flow fixed hai.
+
+    Test logic vary karta hai.
+
+    ---
+
+    # Benefits
+
+    ### 1. Code Reuse
+
+    Common code ek jagah.
+
+    openFile()
+    closeFile()
+
+    repeat nahi karna padta.
+
+    ---
+
+    ### 2. Consistent Flow
+
+    Sab parsers same sequence follow karenge.
+
+    Open
+     ↓
+    Parse
+     ↓
+    Close
+
+    ---
+
+    ### 3. Open/Closed Principle
+
+    New parser add karna easy.
+
+    class XMLParser extends DataParser
+
+    Bas parse implement karo.
+
+    ---
+
+    ### 4. Duplicate Code Kam
+
+    Without Template Method:
+
+    class CSVParser {
+       open();
+       parse();
+       close();
+    }
+
+    class JSONParser {
+       open();
+       parse();
+       close();
+    }
+
+    Open/Close har class me duplicate hoga.
+
+    ---
+
+    # Template Method vs Strategy
+
+    Interview me frequently poocha jata hai.
+
+    | Template Method              | Strategy                             |
+    | ---------------------------- | ------------------------------------ |
+    | Inheritance use karta hai    | Composition use karta hai            |
+    | Parent flow define karti hai | Algorithm runtime pe choose hota hai |
+    | Compile-time behavior        | Runtime behavior                     |
+    | Abstract class based         | Interface based                      |
+
+    ### Template Method
+
+    abstract class DataParser
+
+    Subclass override karega.
+
+    ---
+
+    ### Strategy
+
+    ParserStrategy
+
+    Runtime pe strategy inject hogi.
+
+    context.setStrategy(new CSVStrategy());
+
+    ---
+
+    # Structure
+
+                   DataParser
+                        |
+            -------------------------
+            |                       |
+       CSVParser              JSONParser
+
+    Parent algorithm define karti hai.
+
+    Subclasses specific step implement karti hain.
+
+    ---
+
+    # Interview One-Liner
+
+    **"Template Method Pattern defines the skeleton of an algorithm in a base class while allowing
+    subclasses to override specific steps without changing the overall algorithm structure."**
+
+    ### For this example:
+
+    Open File
+        ↓
+    Parse Data   ← Varies (CSV/JSON)
+        ↓
+    Close File
+
+    Ye pura flow **Template Method Pattern** ka classic example hai.

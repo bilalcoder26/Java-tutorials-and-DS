@@ -1,0 +1,415 @@
+# How Do You Prevent Cascading Failures? (Circuit Breaker, Resilience4j)
+
+## What is a Cascading Failure?
+
+In a microservices architecture:
+
+Order Service
+      |
+      v
+Payment Service
+      |
+      v
+Inventory Service
+      |
+      v
+Database
+
+Suppose **Inventory Service** becomes slow or goes down.
+
+Then:
+
+1. Payment Service waits for Inventory response.
+2. Order Service waits for Payment response.
+3. Threads start getting blocked.
+4. Thread pools become exhausted.
+5. Entire system becomes unavailable.
+
+This chain reaction is called a **Cascading Failure**.
+
+---
+
+## Example
+
+### Without Protection
+
+1000 Requests
+      |
+      v
+Order Service
+      |
+      v
+Payment Service
+      |
+      v
+Inventory Service (Down)
+
+All requests keep waiting until timeout.
+
+Result:
+
+Thread Pool Exhausted
+High CPU Usage
+Memory Pressure
+Application Crash
+
+---
+
+# Solution: Circuit Breaker Pattern
+
+Circuit Breaker works like an electrical fuse.
+
+When failures cross a threshold, it stops calling the failing service temporarily.
+
+Client
+   |
+   v
+Circuit Breaker
+   |
+   v
+Inventory Service
+
+Instead of continuously sending requests to a dead service, requests fail fast.
+
+---
+
+## Circuit Breaker States
+
+### 1. CLOSED State
+
+Everything is healthy.
+
+Request
+   |
+   v
+Service
+
+All calls are allowed.
+
+---
+
+### 2. OPEN State
+
+Failure threshold exceeded.
+
+Request
+   |
+   X
+Circuit Open
+
+Requests never reach the service.
+
+Immediate fallback response is returned.
+
+---
+
+### 3. HALF-OPEN State
+
+After a waiting period:
+
+Allow Few Requests
+       |
+       v
+Service
+
+If successful:
+
+HALF_OPEN -> CLOSED
+
+If failures continue:
+
+HALF_OPEN -> OPEN
+
+---
+
+## Flow Diagram
+
+           Success
+             ^
+             |
+             |
+CLOSED -----------------
+   |                    |
+   | failures           |
+   v                    |
+ OPEN ----wait------> HALF_OPEN
+   ^                    |
+   |                    |
+   ------failure--------
+
+---
+
+# Resilience4j
+
+Resilience4j is the most popular fault-tolerance library in Spring Boot.
+
+Features:
+
+* Circuit Breaker
+* Retry
+* Rate Limiter
+* Bulkhead
+* Time Limiter
+* Cache
+
+Use it via Spring Boot annotations.
+
+---
+
+# Maven Dependency
+
+<dependency>
+    <groupId>io.github.resilience4j</groupId>
+    <artifactId>resilience4j-spring-boot3</artifactId>
+</dependency>
+
+---
+
+# Circuit Breaker Example
+
+## Service
+
+@Service
+public class InventoryService {
+
+    @CircuitBreaker(
+        name = "inventoryService",
+        fallbackMethod = "fallbackInventory"
+    )
+    public String checkStock() {
+
+        throw new RuntimeException(
+            "Inventory Service Down"
+        );
+    }
+
+    public String fallbackInventory(
+            Exception ex) {
+
+        return "Stock information unavailable";
+    }
+}
+
+---
+
+## Configuration
+
+resilience4j:
+  circuitbreaker:
+    instances:
+      inventoryService:
+        failure-rate-threshold: 50
+        minimum-number-of-calls: 5
+        sliding-window-size: 10
+        wait-duration-in-open-state: 10s
+```
+
+Meaning:
+
+* Monitor last 10 calls.
+* If more than 50% fail.
+* Open the circuit.
+* Wait 10 seconds.
+* Try again using HALF_OPEN.
+
+---
+
+# Retry Pattern
+
+Sometimes failures are temporary.
+
+```java
+@Retry(name = "inventoryRetry")
+public String getInventory() {
+    return inventoryClient.getStock();
+}
+```
+
+Config:
+
+```yaml
+resilience4j:
+  retry:
+    instances:
+      inventoryRetry:
+        max-attempts: 3
+        wait-duration: 2s
+```
+
+Flow:
+
+```text
+Call Failed
+     |
+Retry #1
+     |
+Retry #2
+     |
+Retry #3
+     |
+Fallback
+```
+
+---
+
+# Time Limiter
+
+Don't wait forever.
+
+```java
+@TimeLimiter(name = "inventoryTimeout")
+public CompletableFuture<String> getStock() {
+    ...
+}
+```
+
+Config:
+
+```yaml
+timeout-duration: 2s
+```
+
+If service doesn't respond in 2 seconds:
+
+```text
+Timeout Exception
+```
+
+instead of blocking threads.
+
+---
+
+# Bulkhead Pattern
+
+Inspired by ship compartments.
+
+If one compartment floods, the whole ship doesn't sink.
+
+Without Bulkhead:
+
+```text
+Inventory Requests
+      |
+      v
+Shared Thread Pool
+```
+
+Inventory becomes slow and consumes all threads.
+
+Now:
+
+```text
+Order Service Fails
+Payment Service Fails
+```
+
+---
+
+### With Bulkhead
+
+```text
+Inventory Thread Pool
+Payment Thread Pool
+Order Thread Pool
+```
+
+Problem stays isolated.
+
+Example:
+
+```java
+@Bulkhead(name = "inventoryBulkhead")
+public String getStock() {
+    ...
+}
+```
+
+---
+
+# Complete Protection Strategy
+
+A production-grade service often combines:
+
+```java
+@Retry(name = "inventoryRetry")
+@CircuitBreaker(
+    name = "inventoryCB",
+    fallbackMethod = "fallback"
+)
+@Bulkhead(name = "inventoryBH")
+@TimeLimiter(name = "inventoryTL")
+```
+
+This provides:
+
+```text
+Retry
+   +
+Circuit Breaker
+   +
+Timeout
+   +
+Bulkhead
+```
+
+---
+
+# Real Spring Boot Example
+
+Suppose:
+
+```text
+Order Service
+      |
+      v
+Payment Service
+```
+
+If Payment Service is down:
+
+### Without Circuit Breaker
+
+```text
+Request waits 30 sec
+Thread blocked
+More requests arrive
+Thread pool exhausted
+Application crashes
+```
+
+### With Circuit Breaker
+
+```text
+First few failures detected
+      |
+Circuit Opens
+      |
+Immediate fallback
+      |
+System remains responsive
+```
+
+---
+
+# Interview Answer (2-Minute Version)
+
+**Cascading failures occur when a failing downstream service causes upstream services to exhaust their threads and resources, eventually bringing down the entire system.**
+
+To prevent them:
+
+1. **Circuit Breaker** → Stop calling failing services.
+2. **Retry** → Handle transient failures.
+3. **Time Limiter** → Fail fast instead of waiting indefinitely.
+4. **Bulkhead** → Isolate resources and thread pools.
+5. **Fallback Methods** → Return graceful degradation responses.
+
+In Spring Boot, these patterns are commonly implemented using **[Resilience4j](https://resilience4j.readme.io?utm_source=chatgpt.com)**, typically through annotations such as:
+
+```java
+@CircuitBreaker
+@Retry
+@Bulkhead
+@TimeLimiter
+```
+
+This keeps one failing service from taking down the entire system.

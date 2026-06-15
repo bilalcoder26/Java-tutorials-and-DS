@@ -1,0 +1,2 @@
+ **Factory Pattern:** Create a `NotificationFactory` that returns either an `EmailNotification` or
+    `SMSNotification` based on input.
