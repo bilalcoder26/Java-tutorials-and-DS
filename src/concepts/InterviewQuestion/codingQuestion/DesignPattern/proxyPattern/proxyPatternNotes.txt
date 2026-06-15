@@ -1,0 +1,409 @@
+48. **Proxy Pattern:** Implement a Dynamic Proxy to track the execution time of any interface method.
+# Proxy Pattern Kya Hota Hai?
+
+**Proxy Pattern** ek structural design pattern hai jisme ek **proxy object** original object ke access
+ko control karta hai.
+
+Proxy original object ke pehle beech me baithta hai aur extra kaam kar sakta hai:
+
+* Logging
+* Security Checks
+* Caching
+* Lazy Loading
+* Performance Monitoring
+
+---
+
+## Real Life Example
+
+ATM Machine
+
+Customer
+   ↓
+ATM (Proxy)
+   ↓
+Bank Server (Real Object)
+
+Customer directly bank server se baat nahi karta.
+
+ATM beech me:
+
+* Authentication karta hai
+* Balance check karta hai
+* Transaction process karta hai
+
+ATM = Proxy
+
+---
+
+# Problem Statement
+
+Hume ek **Dynamic Proxy** banana hai jo kisi bhi interface method ki execution time measure kare.
+
+Example:
+
+userService.saveUser();
+
+Output:
+
+Method saveUser executed in 150 ms
+
+without modifying `UserServiceImpl`.
+
+---
+
+# Step 1: Service Interface
+
+public interface UserService {
+
+    void saveUser();
+
+    void deleteUser();
+}
+
+---
+
+# Step 2: Real Object
+
+public class UserServiceImpl implements UserService {
+
+    @Override
+    public void saveUser() {
+        try {
+            Thread.sleep(500);
+        } catch (InterruptedException e) {
+            e.printStackTrace();
+        }
+
+        System.out.println("User Saved");
+    }
+
+    @Override
+    public void deleteUser() {
+        System.out.println("User Deleted");
+    }
+}
+
+---
+
+# Step 3: Dynamic Proxy
+
+Java already provides:
+
+java.lang.reflect.Proxy
+
+and
+
+InvocationHandler
+
+---
+
+## ExecutionTimeHandler
+
+import java.lang.reflect.InvocationHandler;
+import java.lang.reflect.Method;
+
+public class ExecutionTimeHandler
+        implements InvocationHandler {
+
+    private Object target;
+
+    public ExecutionTimeHandler(Object target) {
+        this.target = target;
+    }
+
+    @Override
+    public Object invoke(
+            Object proxy,
+            Method method,
+            Object[] args) throws Throwable {
+
+        long start = System.currentTimeMillis();
+
+        Object result =
+                method.invoke(target, args);
+
+        long end = System.currentTimeMillis();
+
+        System.out.println(
+                method.getName()
+                        + " executed in "
+                        + (end - start)
+                        + " ms"
+        );
+
+        return result;
+    }
+}
+
+---
+
+# Step 4: Create Proxy Object
+
+import java.lang.reflect.Proxy;
+
+public class Main {
+
+    public static void main(String[] args) {
+
+        UserService realService =
+                new UserServiceImpl();
+
+        UserService proxyService =
+                (UserService) Proxy.newProxyInstance(
+                        realService.getClass()
+                                .getClassLoader(),
+
+                        realService.getClass()
+                                .getInterfaces(),
+
+                        new ExecutionTimeHandler(
+                                realService)
+                );
+
+        proxyService.saveUser();
+
+        proxyService.deleteUser();
+    }
+}
+
+---
+
+# Output
+
+User Saved
+saveUser executed in 501 ms
+
+User Deleted
+deleteUser executed in 0 ms
+
+---
+
+# Flow Samjho
+
+Client
+   |
+   v
+Dynamic Proxy
+   |
+   v
+InvocationHandler
+   |
+   v
+Real Object
+
+When:
+
+proxyService.saveUser();
+
+actually:
+
+invoke(...)
+
+call hota hai.
+
+Proxy intercept karta hai method call.
+
+---
+
+# Ye `method.invoke()` Kya Hai?
+
+method.invoke(target,args);
+
+Reflection use karke actual method call karta hai.
+
+Equivalent to:
+
+target.saveUser();
+
+but generic way me.
+
+Isi wajah se proxy kisi bhi interface ke saath kaam kar sakta hai.
+
+---
+
+# Dynamic Proxy Kyu Banaya Java Ne?
+
+Agar Dynamic Proxy na ho:
+
+class UserServiceProxy
+        implements UserService
+
+class PaymentServiceProxy
+        implements PaymentService
+
+class OrderServiceProxy
+        implements OrderService
+
+Har interface ke liye alag proxy likhna padega.
+
+Boilerplate code bahut badh jayega.
+
+---
+
+# Dynamic Proxy Benefit
+
+Ek hi handler:
+
+ExecutionTimeHandler
+
+sab interfaces ke liye kaam karega.
+
+UserService
+PaymentService
+OrderService
+InventoryService
+
+No duplicate proxy classes.
+
+---
+
+# Real World Use Cases
+
+## 1. Spring AOP
+
+Jab aap likhte ho:
+
+@Transactional
+
+Spring proxy create karta hai.
+
+Client
+   ↓
+Spring Proxy
+   ↓
+Transaction Logic
+   ↓
+Actual Service
+
+---
+
+## 2. Security
+
+@PreAuthorize("ADMIN")
+
+Method execute hone se pehle proxy permission check karta hai.
+
+---
+
+## 3. Logging
+
+log.info("Method Started");
+
+Proxy automatically add kar sakta hai.
+
+---
+
+## 4. Caching
+
+@Cacheable
+
+Spring proxy pehle cache check karta hai.
+
+---
+
+## 5. Performance Monitoring
+
+Exactly hamara example.
+
+Execution Time
+Memory Usage
+API Response Time
+
+track kar sakte hain.
+
+---
+
+# Static Proxy vs Dynamic Proxy
+
+## Static Proxy
+
+class UserServiceProxy
+        implements UserService
+
+Manually likhna padta hai.
+
+### Pros
+
+* Fast
+* Simple
+
+### Cons
+
+* Har interface ke liye alag class
+
+---
+
+## Dynamic Proxy
+
+Proxy.newProxyInstance(...)
+
+Runtime pe generate hota hai.
+
+### Pros
+
+* Reusable
+* Less code
+* Flexible
+
+### Cons
+
+* Reflection overhead
+
+---
+
+# Proxy vs Decorator
+
+Interview Favorite Question 🚀
+
+| Proxy                                | Decorator                                    |
+| ------------------------------------ | -------------------------------------------- |
+| Access control                       | Behavior enhancement                         |
+| Original object ko protect karta hai | New functionality add karta hai              |
+| Security, caching, lazy loading      | Logging, compression, encryption             |
+| Client ko proxy ka pata nahi hota    | Client intentionally decorator use karta hai |
+
+### Proxy
+
+Client
+ ↓
+Proxy
+ ↓
+Real Service
+
+Goal:
+
+Control Access
+
+---
+
+### Decorator
+
+Service
+ ↓
+LoggingDecorator
+ ↓
+EncryptionDecorator
+
+Goal:
+
+Add Features
+
+---
+
+# Interview One-Liner
+
+**"Proxy Pattern provides a surrogate or placeholder for another object to control access to it.
+Java Dynamic Proxy allows intercepting interface method calls at runtime using `InvocationHandler`,
+making it useful for logging, transactions, security, caching, and performance monitoring."**
+
+### Most Important Real-World Example
+
+If an interviewer asks:
+
+**"Where have you seen Proxy Pattern in Spring?"**
+
+Answer:
+
+> `@Transactional`, `@Cacheable`, `@Async`, `@PreAuthorize`, and Spring AOP are implemented internally
+using proxies (JDK Dynamic Proxy or CGLIB Proxy).

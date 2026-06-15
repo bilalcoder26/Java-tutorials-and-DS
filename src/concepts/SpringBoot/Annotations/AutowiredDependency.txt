@@ -1,0 +1,306 @@
+# `@Autowired` in Spring – Dependency Injection
+
+`@Autowired` is used by Spring to **automatically inject (provide) the required dependency** into a class.
+
+Instead of creating objects manually using `new`, Spring creates and manages objects (beans) in
+its IoC container and injects them where needed.
+
+---
+
+## Why Do We Need `@Autowired`?
+
+Without Dependency Injection:
+
+public class UserService {
+
+    private UserRepository userRepository = new UserRepository();
+}
+
+Problems:
+
+* Tight coupling
+* Difficult to test
+* Hard to replace implementations
+* Object creation is managed by the class itself
+
+With Spring Dependency Injection:
+
+@Service
+public class UserService {
+
+    @Autowired
+    private UserRepository userRepository;
+}
+
+Spring creates the `UserRepository` bean and injects it automatically.
+
+---
+
+## How It Works
+
+### Repository
+
+@Repository
+public class UserRepository {
+
+    public String getUser() {
+        return "Bilal";
+    }
+}
+
+### Service
+
+@Service
+public class UserService {
+
+    @Autowired
+    private UserRepository userRepository;
+
+    public String getUser() {
+        return userRepository.getUser();
+    }
+}
+
+### Controller
+
+@RestController
+public class UserController {
+
+    @Autowired
+    private UserService userService;
+
+    @GetMapping("/user")
+    public String getUser() {
+        return userService.getUser();
+    }
+}
+
+Request:
+
+GET /user
+```
+
+Response:
+
+Bilal
+```
+
+---
+
+# Types of Dependency Injection
+
+## 1. Constructor Injection (Recommended)
+
+@Service
+public class UserService {
+
+    private final UserRepository userRepository;
+
+    @Autowired
+    public UserService(UserRepository userRepository) {
+        this.userRepository = userRepository;
+    }
+}
+```
+
+Spring injects the dependency through the constructor.
+
+### Since Spring 4.3
+
+If there is only one constructor, `@Autowired` is optional:
+
+@Service
+public class UserService {
+
+    private final UserRepository userRepository;
+
+    public UserService(UserRepository userRepository) {
+        this.userRepository = userRepository;
+    }
+}
+```
+
+### Advantages
+
+* Immutable dependencies (`final`)
+* Easier unit testing
+* Dependencies are mandatory
+* Prevents `NullPointerException`
+* Recommended by Spring
+
+---
+
+## 2. Setter Injection
+
+```java
+@Service
+public class UserService {
+
+    private UserRepository userRepository;
+
+    @Autowired
+    public void setUserRepository(UserRepository userRepository) {
+        this.userRepository = userRepository;
+    }
+}
+```
+
+Use when a dependency is optional or can change later.
+
+---
+
+## 3. Field Injection
+
+@Service
+public class UserService {
+
+    @Autowired
+    private UserRepository userRepository;
+}
+
+Works fine, but generally discouraged.
+
+### Drawbacks
+
+* Difficult to unit test
+* Cannot make fields `final`
+* Hidden dependencies
+* Reflection-based injection
+
+---
+
+# Dependency Injection Flow
+
+Application Starts
+       |
+       v
+Spring Scans Components
+(@Controller, @Service, @Repository)
+       |
+       v
+Creates Beans in IoC Container
+       |
+       v
+Finds @Autowired
+       |
+       v
+Injects Required Bean
+       |
+       v
+Application Ready
+
+---
+
+# What If Multiple Beans Exist?
+
+Example:
+
+public interface PaymentService {
+    void pay();
+}
+
+@Service
+public class CreditCardPaymentService
+        implements PaymentService {
+}
+```
+
+@Service
+public class UpiPaymentService
+        implements PaymentService {
+}
+
+Now Spring finds **two implementations**.
+
+@Autowired
+private PaymentService paymentService;
+
+Error:
+
+NoUniqueBeanDefinitionException
+
+---
+
+## Solution 1: `@Qualifier`
+
+@Service
+public class OrderService {
+
+    @Autowired
+    @Qualifier("upiPaymentService")
+    private PaymentService paymentService;
+}
+
+Spring injects the specified bean.
+
+---
+
+## Solution 2: `@Primary`
+
+@Service
+@Primary
+public class UpiPaymentService
+        implements PaymentService {
+}
+
+Now Spring uses this bean by default.
+
+---
+
+# Optional Dependency
+
+@Autowired(required = false)
+private EmailService emailService;
+
+If no bean exists, Spring won't throw an exception.
+
+---
+
+# What Happens Internally?
+
+When Spring sees:
+
+@Autowired
+private UserRepository userRepository;
+
+It:
+
+1. Searches the IoC container.
+2. Finds a bean of type `UserRepository`.
+3. Creates it if needed.
+4. Injects it into `UserService`.
+
+Conceptually:
+
+UserRepository repo = new UserRepository();
+UserService service = new UserService(repo);
+
+But Spring does this automatically.
+
+---
+
+# `@Autowired` vs `@Inject`
+
+`@Inject` comes from JSR-330 (Java standard).
+
+@Inject
+private UserRepository userRepository;
+
+Most behavior is similar.
+
+| Feature               | `@Autowired` | `@Inject`    |
+| --------------------- | ------------ | ------------ |
+| Provided By           | Spring       | Java JSR-330 |
+| `required=false`      | Yes          | No           |
+| Widely Used in Spring | Yes          | Less Common  |
+
+---
+
+# Interview Answer (Short)
+
+> `@Autowired` is a Spring annotation used for Dependency Injection.
+It allows Spring's IoC container to automatically inject the required bean into a class instead
+of creating objects manually. It can be used with constructors, setters, or fields,
+though constructor injection is the recommended approach because it supports immutability,
+mandatory dependencies, and easier unit testing. When multiple beans of the
+same type exist, `@Qualifier` or `@Primary` can be used to resolve ambiguity.

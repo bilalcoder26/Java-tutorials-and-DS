@@ -1,0 +1,5 @@
+The Decorator Pattern allows you to add new behavior to an object dynamically
+without modifying its existing code.
+
+Suppose you have a DataSource that writes data to a file. Now you want to add logging whenever
+data is read or written, but you don't want to modify the original FileDataSource class.

@@ -1,0 +1,303 @@
+45. **Adapter Pattern:** Write an adapter to make a legacy `XMLLogger` work with a new `JSONLogger`
+interface.
+## Adapter Pattern Kya Hota Hai?
+
+**Adapter Pattern** do incompatible interfaces ko connect karne ke liye use hota hai.
+
+Real life example:
+
+🔌 **Mobile Charger Adapter**
+
+* Socket me 3-pin plug lagta hai.
+* Aapke charger ka plug 2-pin hai.
+* Adapter dono ke beech bridge ka kaam karta hai.
+
+Same concept software me:
+
+* Hamare paas ek **legacy class** hai (`XMLLogger`)
+* Naya system **JSONLogger** interface expect karta hai.
+* Hum legacy class ko change nahi kar sakte.
+* Isliye ek **Adapter** banate hain jo dono ko connect kare.
+
+---
+
+# Problem Statement
+
+Legacy code:
+
+public class XMLLogger {
+    public void logXML(String message) {
+        System.out.println("<log>" + message + "</log>");
+    }
+}
+
+New system expects:
+
+public interface JSONLogger {
+    void log(String message);
+}
+
+Ab new code sirf `JSONLogger` ko samajhta hai lekin hamare paas `XMLLogger` hai.
+
+---
+
+# Solution: Adapter
+
+## Step 1: Existing Legacy Class
+
+public class XMLLogger {
+
+    public void logXML(String message) {
+        System.out.println("<log>" + message + "</log>");
+    }
+}
+
+---
+
+## Step 2: Target Interface
+
+Ye woh interface hai jo client use karna chahta hai.
+
+public interface JSONLogger {
+    void log(String message);
+}
+
+---
+
+## Step 3: Adapter
+
+public class XMLToJSONLoggerAdapter implements JSONLogger {
+
+    private XMLLogger xmlLogger;
+
+    public XMLToJSONLoggerAdapter(XMLLogger xmlLogger) {
+        this.xmlLogger = xmlLogger;
+    }
+
+    @Override
+    public void log(String message) {
+
+        String jsonMessage =
+                "{\"message\":\"" + message + "\"}";
+
+        xmlLogger.logXML(jsonMessage);
+    }
+}
+
+---
+
+## Step 4: Client Code
+
+public class Main {
+
+    public static void main(String[] args) {
+
+        XMLLogger xmlLogger = new XMLLogger();
+
+        JSONLogger logger =
+                new XMLToJSONLoggerAdapter(xmlLogger);
+
+        logger.log("Application Started");
+    }
+}
+
+### Output
+
+<log>{"message":"Application Started"}</log>
+
+---
+
+# Ye Syntax Kyu Banaya?
+
+### Agar Adapter Na Ho
+
+XMLLogger logger = new XMLLogger();
+logger.logXML("Hello");
+
+Lekin client code expect kar raha hai:
+
+JSONLogger logger = ?
+logger.log("Hello");
+
+Compile hi nahi hoga.
+
+Interfaces different hain.
+
+Adapter bridge banata hai.
+
+JSONLogger logger =
+    new XMLToJSONLoggerAdapter(
+        new XMLLogger()
+    );
+
+Ab client ko pata bhi nahi ki andar XMLLogger use ho raha hai.
+
+---
+
+# Structure Samjho
+
+Client
+   |
+   v
+JSONLogger (Target Interface)
+   ^
+   |
+Adapter
+   |
+   v
+XMLLogger (Adaptee)
+
+### Terms
+
+| Name    | Meaning                     |
+| ------- | --------------------------- |
+| Client  | Jo service use karta hai    |
+| Target  | Expected interface          |
+| Adaptee | Existing incompatible class |
+| Adapter | Dono ko connect karta hai   |
+
+---
+
+# Real Project Me Kaha Use Hota Hai?
+
+## 1. Third Party Library Integration
+
+Maan lo company ne purana payment gateway use kiya tha.
+
+OldPaymentGateway
+
+Ab naya code expect karta hai:
+
+PaymentService
+
+Adapter:
+
+PaymentAdapter implements PaymentService
+
+---
+
+## 2. Legacy Systems
+
+Banking systems me 20-30 saal purana code hota hai.
+
+Usko rewrite nahi karte.
+
+Adapter laga dete hain.
+
+LegacyBankAPI
+        ↓
+BankAPIAdapter
+        ↓
+Modern Application
+
+---
+
+## 3. Spring Framework
+
+Spring internally adapters bahut use karta hai.
+
+Example:
+
+HandlerAdapter
+
+Different controllers ko same interface provide karta hai.
+
+---
+
+## 4. Microservices
+
+Service A:
+
+{
+  "name":"Bilal"
+}
+
+Service B expect karti hai:
+
+{
+  "userName":"Bilal"
+}
+
+Adapter mapping karega.
+
+---
+
+# Benefits
+
+### 1. Legacy Code Reuse
+
+Purana code change nahi karna padta.
+
+XMLLogger
+
+same use hota rahega.
+
+---
+
+### 2. Open/Closed Principle
+
+New functionality add karo.
+
+Existing code modify mat karo.
+
+---
+
+### 3. Loose Coupling
+
+Client ko implementation nahi pata.
+
+JSONLogger logger
+
+Bas interface se kaam.
+
+---
+
+### 4. Third Party Integration Easy
+
+External APIs ko directly use karne ki zarurat nahi.
+
+Adapter ke through use karo.
+
+---
+
+# Adapter vs Decorator
+
+Bahut interview me poochte hain.
+
+| Adapter                    | Decorator                           |
+| -------------------------- | ----------------------------------- |
+| Interface change karta hai | Behavior add karta hai              |
+| Compatibility ke liye      | Functionality enhance karne ke liye |
+| Bridge between classes     | Wrapper around object               |
+
+### Adapter
+
+XMLLogger
+      ↓
+Adapter
+      ↓
+JSONLogger
+
+Purpose = Compatible banana
+
+---
+
+### Decorator
+
+FileDataSource
+      ↓
+LoggingDecorator
+      ↓
+EncryptionDecorator
+
+Purpose = Extra behavior add karna
+
+---
+
+# Interview One-Liner
+
+**"Adapter Pattern is a structural design pattern that allows two incompatible interfaces to work together
+by introducing an intermediate adapter class that translates requests from one interface to another."**
+
+Ye definition aur XMLLogger example agar interview me explain kar diya to Adapter Pattern ka answer
+complete mana jata hai.

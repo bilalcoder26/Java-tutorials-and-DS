@@ -1,0 +1,8 @@
+ **Strategy Pattern:** Implement a payment system that supports Credit Card, PayPal, and Bitcoin
+    using the Strategy pattern.
+Define separate behaviour (Strategy) for each payment
+Runtime pe decide karo "Kaunas payment methode use karna hai"
+
+strategy patter = runtime behaviour change
+avoids if-else
+make code flexible & scalable

@@ -1,0 +1,315 @@
+46. **Builder Pattern:** Create a `Computer` class with multiple optional parameters using the Fluent Builder pattern.
+## Builder Pattern Kya Hota Hai?
+
+Builder Pattern use hota hai jab kisi object me **bahut saare optional parameters** ho aur
+constructor bahut complex ho jaye.
+
+### Problem Without Builder
+
+Maan lo `Computer` class hai:
+
+public class Computer {
+
+    private String cpu;
+    private int ram;
+    private int storage;
+    private boolean bluetooth;
+    private boolean wifi;
+
+    public Computer(String cpu,
+                    int ram,
+                    int storage,
+                    boolean bluetooth,
+                    boolean wifi) {
+        this.cpu = cpu;
+        this.ram = ram;
+        this.storage = storage;
+        this.bluetooth = bluetooth;
+        this.wifi = wifi;
+    }
+}
+
+Object create karte waqt:
+
+Computer computer =
+    new Computer(
+        "i7",
+        16,
+        512,
+        true,
+        false
+    );
+
+### Issues
+
+1. Parameters ka order yaad rakhna padta hai.
+2. Optional fields badhti jayengi to constructor huge ho jayega.
+3. Readability kharab ho jati hai.
+
+new Computer("i7",16,512,true,false,true,false,true);
+
+Samajhna mushkil hai kaunsi value kis field ki hai.
+
+---
+
+# Builder Pattern Solution
+
+## Computer Class
+
+public class Computer {
+
+    private String cpu;
+    private int ram;
+    private int storage;
+    private boolean bluetooth;
+    private boolean wifi;
+
+    private Computer(Builder builder) {
+        this.cpu = builder.cpu;
+        this.ram = builder.ram;
+        this.storage = builder.storage;
+        this.bluetooth = builder.bluetooth;
+        this.wifi = builder.wifi;
+    }
+
+    @Override
+    public String toString() {
+        return "Computer{" +
+                "cpu='" + cpu + '\'' +
+                ", ram=" + ram +
+                ", storage=" + storage +
+                ", bluetooth=" + bluetooth +
+                ", wifi=" + wifi +
+                '}';
+    }
+
+    public static class Builder {
+
+        // Required fields
+        private String cpu;
+        private int ram;
+
+        // Optional fields
+        private int storage;
+        private boolean bluetooth;
+        private boolean wifi;
+
+        public Builder(String cpu, int ram) {
+            this.cpu = cpu;
+            this.ram = ram;
+        }
+
+        public Builder storage(int storage) {
+            this.storage = storage;
+            return this;
+        }
+
+        public Builder bluetooth(boolean bluetooth) {
+            this.bluetooth = bluetooth;
+            return this;
+        }
+
+        public Builder wifi(boolean wifi) {
+            this.wifi = wifi;
+            return this;
+        }
+
+        public Computer build() {
+            return new Computer(this);
+        }
+    }
+}
+
+---
+
+# Usage
+
+public class Main {
+
+    public static void main(String[] args) {
+
+        Computer computer =
+                new Computer.Builder("i7", 16)
+                        .storage(512)
+                        .bluetooth(true)
+                        .wifi(true)
+                        .build();
+
+        System.out.println(computer);
+    }
+}
+
+### Output
+
+Computer{
+cpu='i7',
+ram=16,
+storage=512,
+bluetooth=true,
+wifi=true
+}
+
+---
+
+# Fluent Builder Kya Hai?
+
+Ye method chaining use karta hai:
+
+new Computer.Builder("i7",16)
+        .storage(512)
+        .wifi(true)
+        .bluetooth(true)
+        .build();
+
+Har method:
+
+return this;
+
+return karti hai.
+
+Isi ko **Fluent Interface** kehte hain.
+
+---
+
+# Ye `return this` Kyu?
+
+Without `return this`:
+
+builder.storage(512);
+builder.wifi(true);
+builder.bluetooth(true);
+
+With `return this`:
+
+builder.storage(512)
+       .wifi(true)
+       .bluetooth(true);
+
+Readable aur clean code.
+
+---
+
+# Real World Examples
+
+### StringBuilder
+
+String str =
+    new StringBuilder()
+        .append("Hello ")
+        .append("Bilal")
+        .toString();
+
+Builder Pattern + Fluent API.
+
+---
+
+### Lombok Builder
+
+@Builder
+public class Employee {
+    private String name;
+    private int age;
+}
+
+Usage:
+
+Employee emp =
+    Employee.builder()
+            .name("Bilal")
+            .age(28)
+            .build();
+
+---
+
+### Spring Framework
+
+ResponseEntity.ok()
+              .header("token", "123")
+              .body(data);
+
+Method chaining.
+
+---
+
+# Benefits
+
+### 1. Readability
+
+new Computer.Builder("i7",16)
+        .storage(512)
+        .wifi(true)
+
+Self-explanatory.
+
+---
+
+### 2. Optional Parameters
+
+Sirf jo fields chahiye wahi set karo.
+
+new Computer.Builder("i5",8).build();
+
+---
+
+### 3. Immutable Objects
+
+Object banne ke baad change na ho.
+
+private final String cpu;
+
+Builder immutable objects ke saath bahut use hota hai.
+
+---
+
+### 4. Constructor Explosion Avoid
+
+❌ Telescoping Constructors:
+
+Computer(String cpu)
+Computer(String cpu,int ram)
+Computer(String cpu,int ram,int storage)
+Computer(String cpu,int ram,int storage,boolean wifi)
+
+Bahut saare constructors ban jayenge.
+
+Builder me sirf:
+
+Computer.Builder
+
+enough hai.
+
+---
+
+# Builder Pattern Structure
+
+Client
+   |
+   v
+Builder
+   |
+   | set optional values
+   v
+build()
+   |
+   v
+Computer Object
+
+---
+
+# Interview One-Liner
+
+**"Builder Pattern is a creational design pattern used to construct complex objects step by step,
+especially when an object has many optional parameters. It improves readability, avoids telescoping
+constructors, and supports fluent APIs through method chaining."**
+
+### Difference: Builder vs Factory
+
+| Builder                   | Factory                   |
+| ------------------------- | ------------------------- |
+| Complex object creation   | Object selection/creation |
+| Step-by-step construction | Single method call        |
+| Many optional fields      | Different object types    |
+| Method chaining           | Usually no chaining       |
+
+**Factory:** "Kaunsa object banana hai?"
+**Builder:** "Object ko kaise configure karke banana hai?"

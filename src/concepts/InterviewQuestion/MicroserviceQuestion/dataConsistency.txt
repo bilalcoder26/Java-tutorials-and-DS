@@ -1,0 +1,566 @@
+How do you maintain data consistency without 2PC? (Saga Pattern: Orchestration vs. Choreography).
+
+# How Do You Maintain Data Consistency Without 2PC?
+
+## Saga Pattern (Orchestration vs Choreography)
+
+In a Microservices architecture, each service has its **own database**.
+
+Example:
+
+```text
+Order Service      -> Order DB
+Payment Service    -> Payment DB
+Inventory Service  -> Inventory DB
+Shipping Service   -> Shipping DB
+```
+
+Suppose a user places an order:
+
+```text
+1. Create Order
+2. Deduct Inventory
+3. Process Payment
+4. Create Shipment
+```
+
+If Payment fails after Inventory is deducted, how do we rollback Inventory?
+
+In a monolith, we'd use:
+
+```java
+@Transactional
+```
+
+But in microservices, transactions span multiple databases.
+
+---
+
+# Why Not Use 2PC (Two-Phase Commit)?
+
+2PC coordinates transactions across services.
+
+```text
+Coordinator
+      |
+      +--> Service A
+      |
+      +--> Service B
+      |
+      +--> Service C
+```
+
+### Problems with 2PC
+
+### 1. Tight Coupling
+
+All services must participate.
+
+### 2. Performance Issues
+
+Resources remain locked until transaction completes.
+
+### 3. Single Point of Failure
+
+Coordinator failure can block the entire transaction.
+
+### 4. Poor Scalability
+
+Not suitable for highly distributed cloud-native systems.
+
+### 5. Many Databases Don't Fully Support It
+
+Examples:
+
+* NoSQL databases
+* Event-driven architectures
+* Kafka-based systems
+
+Because of these issues, modern microservices prefer **Saga Pattern**.
+
+---
+
+# What is Saga Pattern?
+
+A Saga breaks one large transaction into multiple **local transactions**.
+
+Each service:
+
+1. Performs its local transaction.
+2. Publishes an event (or receives a command).
+3. Next service continues.
+
+If something fails:
+
+**Compensating Transactions** undo previous work.
+
+---
+
+# Example
+
+Order Placement:
+
+```text
+Create Order
+      ↓
+Reserve Inventory
+      ↓
+Process Payment
+      ↓
+Create Shipment
+```
+
+If Payment fails:
+
+```text
+Cancel Inventory Reservation
+Cancel Order
+```
+
+Instead of DB rollback, we perform business rollback.
+
+---
+
+# Saga Flow
+
+```text
+Create Order
+      ↓
+Reserve Inventory
+      ↓
+Process Payment
+      ↓
+Shipment
+```
+
+Failure:
+
+```text
+Payment Failed
+      ↓
+Release Inventory
+      ↓
+Cancel Order
+```
+
+---
+
+# Two Saga Styles
+
+## 1. Choreography Saga
+
+No central coordinator.
+
+Services communicate through events.
+
+---
+
+### Example
+
+```text
+Order Created Event
+        ↓
+Inventory Service
+        ↓
+Inventory Reserved Event
+        ↓
+Payment Service
+        ↓
+Payment Completed Event
+        ↓
+Shipping Service
+```
+
+---
+
+### Event Flow
+
+```text
+Order Service
+      |
+      | OrderCreated
+      v
+Inventory Service
+      |
+      | InventoryReserved
+      v
+Payment Service
+      |
+      | PaymentCompleted
+      v
+Shipping Service
+```
+
+Each service listens and reacts.
+
+---
+
+### Spring Boot Example
+
+Order Service:
+
+```java
+orderRepository.save(order);
+
+kafkaTemplate.send(
+    "order-created",
+    order
+);
+```
+
+Inventory Service:
+
+```java
+@KafkaListener(topics = "order-created")
+public void reserveInventory(OrderEvent event) {
+
+    inventoryRepository.reserve();
+
+    kafkaTemplate.send(
+        "inventory-reserved",
+        event
+    );
+}
+```
+
+Payment Service:
+
+```java
+@KafkaListener(topics = "inventory-reserved")
+public void processPayment(OrderEvent event) {
+
+    paymentRepository.save(...);
+
+    kafkaTemplate.send(
+        "payment-completed",
+        event
+    );
+}
+```
+
+---
+
+## Benefits of Choreography
+
+### Loose Coupling
+
+Services don't know about each other directly.
+
+### Highly Scalable
+
+Works naturally with Kafka.
+
+### Easy to Add New Services
+
+Add a listener.
+
+---
+
+## Problems of Choreography
+
+As services grow:
+
+```text
+Order
+ ↓
+Inventory
+ ↓
+Payment
+ ↓
+Shipping
+ ↓
+Notification
+ ↓
+Analytics
+ ↓
+Fraud Check
+```
+
+Now event flow becomes difficult to understand.
+
+This is called:
+
+### Event Chain Complexity
+
+or
+
+### Distributed Spaghetti
+
+---
+
+# 2. Orchestration Saga
+
+Uses a central coordinator.
+
+```text
+Saga Orchestrator
+       |
+       +--> Order Service
+       |
+       +--> Inventory Service
+       |
+       +--> Payment Service
+       |
+       +--> Shipping Service
+```
+
+Orchestrator decides what happens next.
+
+---
+
+## Flow
+
+```text
+Orchestrator
+     |
+Create Order
+     |
+Reserve Inventory
+     |
+Process Payment
+     |
+Create Shipment
+```
+
+If Payment fails:
+
+```text
+Orchestrator
+     |
+Release Inventory
+     |
+Cancel Order
+```
+
+---
+
+## Example
+
+```java
+public class OrderSagaOrchestrator {
+
+    public void createOrder() {
+
+        orderService.create();
+
+        inventoryService.reserve();
+
+        paymentService.process();
+
+        shippingService.ship();
+    }
+}
+```
+
+Failure:
+
+```java
+catch(Exception ex){
+
+    inventoryService.release();
+
+    orderService.cancel();
+}
+```
+
+---
+
+# Flow Diagram
+
+```text
+               Orchestrator
+                     |
+        ---------------------------
+        |      |      |          |
+      Order Inventory Payment Shipping
+```
+
+---
+
+## Benefits of Orchestration
+
+### Easy to Understand
+
+All business flow in one place.
+
+### Easier Error Handling
+
+Compensation logic centralized.
+
+### Better Monitoring
+
+You know exactly which step failed.
+
+---
+
+## Problems
+
+### Single Coordinator
+
+Can become a bottleneck if poorly designed.
+
+### More Coupling
+
+Orchestrator knows every service.
+
+---
+
+# Compensation Transactions
+
+This is the heart of Saga.
+
+Normal Transaction:
+
+```text
+Create Order
+Reserve Inventory
+Process Payment
+```
+
+Failure:
+
+```text
+Cancel Payment
+Release Inventory
+Cancel Order
+```
+
+These are called:
+
+### Compensating Transactions
+
+Not DB rollback.
+
+Business rollback.
+
+---
+
+# Real World Example (E-commerce)
+
+Successful Order:
+
+```text
+Order Created
+      ↓
+Inventory Reserved
+      ↓
+Payment Success
+      ↓
+Shipment Created
+```
+
+Payment Failure:
+
+```text
+Order Created
+      ↓
+Inventory Reserved
+      ↓
+Payment Failed
+      ↓
+Inventory Released
+      ↓
+Order Cancelled
+```
+
+Eventually all services reach a consistent state.
+
+---
+
+# Eventual Consistency
+
+Saga does NOT guarantee:
+
+```text
+Strong Consistency
+```
+
+Instead it guarantees:
+
+```text
+Eventual Consistency
+```
+
+Meaning:
+
+For a short time:
+
+```text
+Order = Created
+Inventory = Reserved
+Payment = Pending
+```
+
+State may be temporarily inconsistent.
+
+Eventually:
+
+```text
+All services converge
+```
+
+to a consistent state.
+
+---
+
+# Choreography vs Orchestration
+
+| Feature        | Choreography            | Orchestration    |
+| -------------- | ----------------------- | ---------------- |
+| Coordinator    | No                      | Yes              |
+| Communication  | Events                  | Commands         |
+| Coupling       | Lower                   | Higher           |
+| Monitoring     | Harder                  | Easier           |
+| Scalability    | Excellent               | Good             |
+| Complexity     | Increases with services | Easier to manage |
+| Error Handling | Distributed             | Centralized      |
+
+---
+
+# When to Use What?
+
+### Use Choreography When
+
+* Few services
+* Kafka/Event-driven architecture
+* High scalability required
+* Loosely coupled system
+
+Example:
+
+```text
+Order
+Inventory
+Payment
+```
+
+---
+
+### Use Orchestration When
+
+* Complex workflows
+* Many services involved
+* Business process visibility required
+* Easier auditing and monitoring needed
+
+Example:
+
+```text
+Banking
+Travel Booking
+Insurance Claims
+Loan Processing
+```
+
+---
+
+# Interview Answer (2-Minute Version)
+
+**To maintain data consistency without 2PC, microservices typically use the Saga Pattern. A Saga breaks a distributed transaction into multiple local transactions. If a step fails, compensating transactions are executed to undo previous actions.**
+
+There are two approaches:
+
+1. **Choreography** – Services communicate via events (e.g., Kafka). No central coordinator, highly scalable, but harder to track as the workflow grows.
+2. **Orchestration** – A central Saga Orchestrator controls the workflow and triggers compensation when failures occur. Easier to manage and monitor but introduces a coordinator.
+
+Saga provides **eventual consistency** rather than strong consistency and is the preferred approach in modern microservices architectures.
