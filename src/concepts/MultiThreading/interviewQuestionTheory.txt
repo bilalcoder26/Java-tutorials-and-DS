@@ -782,11 +782,9 @@ to release its lock."
 > (program hangs forever)
 
 **Visual explanation:**
-> ```
 > Thread 1 holds lock1 → waiting for lock2
 > Thread 2 holds lock2 → waiting for lock1
 > Both are waiting forever → DEADLOCK
-> ```
 
 **How to prevent deadlock:**
 > - Always acquire locks in the same order

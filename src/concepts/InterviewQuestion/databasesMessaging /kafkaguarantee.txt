@@ -1,0 +1,152 @@
+# How does Kafka guarantee message ordering?
+
+Kafka **guarantees ordering only within a partition**, not across multiple partitions.
+
+### Key Concept
+
+A Kafka topic can have multiple partitions:
+
+Orders Topic
+
+Partition-0
+[Msg1] → [Msg2] → [Msg3]
+
+Partition-1
+[Msg4] → [Msg5] → [Msg6]
+
+Messages inside a partition are stored with an increasing **offset**, so consumers read them in exactly
+the same order.
+
+---
+
+## 1. Ordering Within a Partition
+
+Producer sends:
+
+producer.send(new ProducerRecord<>("orders", "Order Created"));
+producer.send(new ProducerRecord<>("orders", "Payment Done"));
+producer.send(new ProducerRecord<>("orders", "Order Shipped"));
+
+Stored as:
+
+Offset 0 -> Order Created
+Offset 1 -> Payment Done
+Offset 2 -> Order Shipped
+
+Consumer reads:
+
+Order Created
+Payment Done
+Order Shipped
+
+Order is guaranteed.
+
+---
+
+## 2. Role of Keys
+
+Kafka uses the message key to decide which partition receives the message.
+
+Formula:
+
+partition = hash(key) % numberOfPartitions
+
+Example:
+
+producer.send(
+    new ProducerRecord<>("orders",
+                         "customer-101",
+                         "Order Created")
+);
+
+producer.send(
+    new ProducerRecord<>("orders",
+                         "customer-101",
+                         "Payment Done")
+);
+
+Both messages have the same key:
+
+customer-101
+
+Both go to the same partition.
+
+Partition-2
+
+Offset 0 -> Order Created
+Offset 1 -> Payment Done
+
+Hence ordering is preserved.
+
+---
+
+## 3. What Happens Without a Key?
+
+producer.send(new ProducerRecord<>("orders", "Order Created"));
+producer.send(new ProducerRecord<>("orders", "Payment Done"));
+
+Kafka may distribute messages:
+
+Partition-0 -> Order Created
+Partition-1 -> Payment Done
+
+Consumers may receive:
+
+Payment Done
+Order Created
+
+No global ordering guarantee.
+
+---
+
+## 4. Consumer Groups and Ordering
+
+Within a consumer group:
+
+Partition-0 -> Consumer-A
+Partition-1 -> Consumer-B
+Partition-2 -> Consumer-C
+
+Each partition is consumed by only one consumer in the group.
+
+Therefore:
+
+Partition-0
+Msg1 → Msg2 → Msg3
+
+Consumer-A processes them sequentially, maintaining order.
+
+---
+
+## Interview Example
+
+### Banking Transaction
+
+Account-123
+
+1. Deposit ₹1000
+2. Withdraw ₹200
+3. Withdraw ₹100
+
+Use:
+
+key = "Account-123"
+
+All events go to the same partition:
+
+Partition-1
+
+Offset 0 -> Deposit
+Offset 1 -> Withdraw 200
+Offset 2 -> Withdraw 100
+
+Consumer processes in the exact order.
+
+---
+
+## Interview Answer (30 sec)
+
+Kafka guarantees message ordering **only within a partition**. Messages are stored with sequential offsets,
+and consumers read them in offset order. To ensure related messages are processed in order, we use the
+same **message key**, because Kafka hashes the key and always routes messages with the same key to the
+same partition. Ordering is not guaranteed across different partitions.

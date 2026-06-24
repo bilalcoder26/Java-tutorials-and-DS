@@ -1,4 +1,5 @@
-46. **Builder Pattern:** Create a `Computer` class with multiple optional parameters using the Fluent Builder pattern.
+46. **Builder Pattern:** Create a `Computer` class with multiple optional parameters using
+the Fluent Builder pattern.
 ## Builder Pattern Kya Hota Hai?
 
 Builder Pattern use hota hai jab kisi object me **bahut saare optional parameters** ho aur

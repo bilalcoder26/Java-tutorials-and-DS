@@ -74,3 +74,22 @@
 50. **What is Sharding vs. Partitioning?** How do you scale a database horizontally?
 
 ---
+
+1--> web security in spring what type of algo you used and why and what is asymmetric and symmetric
+2--> can we interchange @Repository annotation to @Service do you think it will compile
+3--> do you think that if we swap the postMapping to getMapping it will compile or not
+4--> write a query for library system when student take a book from library when due date is passed list out
+those student who has not return the book
+5--> what is indexing --> where we put indexing in row or coloumn
+6--> How hashmap works internally what happen when collision occurs
+7--> why linked has o(1) and tree has o(1) explain there working
+
+/*
+Mphsis
+Given an array of integers nums and an integer k, return the total number of subarrays whose sum equals to k.
+A subarray is a contiguous non-empty sequence of elements within an array.
+
+Input: nums = [1,1,1], k = 2 Output: 2
+
+Input: nums = [1,2,3], k = 3 Output: 2
+*/

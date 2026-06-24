@@ -1,0 +1,194 @@
+ **What is the difference between Optimistic and Pessimistic locking** in JPA/Hibernate?
+ Ye question interviews me bahut frequently pucha jata hai.
+
+ # Optimistic Locking vs Pessimistic Locking in JPA/Hibernate
+
+ | Feature             | Optimistic Locking                        | Pessimistic Locking                           |
+ | ------------------- | ----------------------------------------- | --------------------------------------------- |
+ | Lock kab lagta hai? | Update time par check hota hai            | Data read karte hi DB lock lag jata hai       |
+ | Assumption          | Conflicts rare hain                       | Conflicts frequent hain                       |
+ | Performance         | Fast                                      | Slower                                        |
+ | Database Lock       | Nahi lagata                               | Actual DB lock lagata hai                     |
+ | Concurrent Access   | Multiple users read/update kar sakte hain | Dusra transaction wait karega                 |
+ | Exception           | OptimisticLockException                   | LockTimeoutException/PessimisticLockException |
+ | Use Case            | Most web applications                     | Banking, Inventory systems                    |
+
+ ---
+
+ # 1. Optimistic Locking
+
+ Assume karta hai ki conflict rarely hoga.
+
+ Entity me `@Version` column use kiya jata hai.
+
+ @Entity
+ public class Product {
+
+     @Id
+     private Long id;
+
+     private String name;
+
+     @Version
+     private Integer version;
+ }
+
+ ### Database Record
+
+ id = 1
+ name = Laptop
+ version = 1
+
+ ### Scenario
+
+ #### User A
+
+ Product p = repo.findById(1L).get();
+
+ Version = 1
+
+ #### User B
+
+ Product p = repo.findById(1L).get();
+
+ Version = 1
+
+ ---
+
+ ### User A Updates
+
+ p.setName("Gaming Laptop");
+ repo.save(p);
+
+ Hibernate query:
+
+ UPDATE product
+ SET name='Gaming Laptop',
+     version=2
+ WHERE id=1
+ AND version=1;
+
+ Success.
+
+ ---
+
+ ### User B Updates
+
+ p.setName("Office Laptop");
+ repo.save(p);
+
+ Hibernate query:
+
+ UPDATE product
+ SET name='Office Laptop',
+     version=2
+ WHERE id=1
+ AND version=1;
+
+ No rows updated because version already became 2.
+
+ Hibernate throws:
+
+ OptimisticLockException
+
+ ### Advantage
+
+ * Better performance
+ * No database locking
+ * Suitable for most web apps
+
+ ---
+
+ # 2. Pessimistic Locking
+
+ Assume karta hai ki conflict hone ke chances zyada hain.
+
+ Record read karte hi lock kar diya jata hai.
+
+ entityManager.find(
+     Product.class,
+     1L,
+     LockModeType.PESSIMISTIC_WRITE
+ );
+
+ Generated SQL:
+
+ SELECT *
+ FROM product
+ WHERE id=1
+ FOR UPDATE;
+
+ ---
+
+ ### Scenario
+
+ #### Transaction A
+
+ Product p =
+ entityManager.find(
+     Product.class,
+     1L,
+     LockModeType.PESSIMISTIC_WRITE
+ );
+
+ Record locked.
+
+ ---
+
+ #### Transaction B
+
+ Same row access karne ki koshish:
+
+ entityManager.find(
+     Product.class,
+     1L,
+     LockModeType.PESSIMISTIC_WRITE
+ );
+
+ Result:
+
+ * Wait karega
+ * Ya timeout dega
+ * Ya exception throw karega
+
+ ---
+
+ ### Advantage
+
+ * Data consistency guaranteed
+ * Lost updates impossible
+
+ ### Disadvantage
+
+ * Performance impact
+ * Deadlock possibility
+
+ ---
+
+ # JPA Lock Types
+
+ ### Optimistic
+
+ LockModeType.OPTIMISTIC
+ LockModeType.OPTIMISTIC_FORCE_INCREMENT
+
+ ### Pessimistic
+
+ LockModeType.PESSIMISTIC_READ
+ LockModeType.PESSIMISTIC_WRITE
+ LockModeType.PESSIMISTIC_FORCE_INCREMENT
+
+ ---
+
+ # Real Interview Answer (30 sec)
+
+ **Optimistic Locking** uses a `@Version` field and does not lock database rows.
+ Multiple transactions can work on the same record, and Hibernate checks the version before updating.
+ If the version changes, it throws `OptimisticLockException`.
+
+ **Pessimistic Locking** acquires a database lock (`SELECT ... FOR UPDATE`) when the record is read,
+ preventing other transactions from modifying it until the lock is released. It provides stronger consistency
+ but can reduce performance and may cause deadlocks.
+
+ **Use Optimistic Locking for most web applications and Pessimistic Locking for high-contention
+ systems like banking, payment, or inventory management.**

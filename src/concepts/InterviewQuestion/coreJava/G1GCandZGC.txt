@@ -38,9 +38,7 @@ Pauses only for root scanning and a few short synchronization points.
 - Example workloads: Traditional web servers, microservices, batch processing, moderate caches
 
 **Tuning example:**
-```bash
 -XX:+UseG1GC -XX:MaxGCPauseMillis=200 -Xmx16g
-```
 
 ---
 
@@ -56,9 +54,7 @@ Pauses only for root scanning and a few short synchronization points.
 - Generational ZGC (JDK 21+) improves allocation-heavy workloads
 
 **Tuning example:**
-```bash
 -XX:+UseZGC -Xmx100g -XX:ConcGCThreads=8
-```
 
 ---
 

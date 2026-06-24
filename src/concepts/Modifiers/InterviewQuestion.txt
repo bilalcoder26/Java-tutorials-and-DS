@@ -317,7 +317,8 @@ It is used for flags or simple shared variables."
 15-->  What is a static variable?
 
 **Answer:**
-> "A `static` variable belongs to the class itself, not to any specific object. All objects of that class share the same copy of the static variable."
+> "A `static` variable belongs to the class itself, not to any specific object.
+All objects of that class share the same copy of the static variable."
 
 **Example:**
 > class Counter {

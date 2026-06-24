@@ -1,0 +1,258 @@
+# What is Sharding vs Partitioning?
+
+Both are techniques used to handle large amounts of data, but they work at different levels.
+
+---
+
+# Partitioning
+
+Partitioning means splitting a **single database table** into smaller pieces called partitions
+**within the same database server**.
+
+Users Table
+
+┌───────────────┐
+│ Users         │
+└──────┬────────┘
+       │
+ ┌─────┼─────┐
+ │     │     │
+ ▼     ▼     ▼
+
+Partition-1
+(id 1-1000)
+
+Partition-2
+(id 1001-2000)
+
+Partition-3
+(id 2001-3000)
+
+All partitions still belong to the same database instance.
+
+### Example
+
+CREATE TABLE orders (
+    id BIGINT,
+    order_date DATE
+)
+PARTITION BY RANGE(order_date);
+
+2024 Orders → Partition-1
+2025 Orders → Partition-2
+2026 Orders → Partition-3
+
+### Benefits
+
+* Faster queries
+* Easier maintenance
+* Faster indexing
+* Old partitions can be archived
+
+### Limitation
+
+If the database server reaches:
+
+CPU Limit
+Memory Limit
+Disk Limit
+
+Partitioning won't solve it because everything is still on one server.
+
+---
+
+# Sharding
+
+Sharding means splitting data across **multiple database servers**.
+
+                 Users
+                    │
+      ┌─────────────┼─────────────┐
+      ▼             ▼             ▼
+
+Shard-1        Shard-2       Shard-3
+(DB Server 1) (DB Server 2) (DB Server 3)
+
+1-1M Users    1M-2M Users   2M-3M Users
+```
+
+Each shard is an independent database.
+
+---
+
+## Example
+
+Users:
+
+User 1 → Shard 1
+User 2 → Shard 1
+User 1000001 → Shard 2
+User 2000001 → Shard 3
+
+Application decides which shard contains the data.
+
+---
+
+# Sharding Strategies
+
+## 1. Range-Based Sharding
+
+1-1000000      → Shard-1
+1000001-2000000 → Shard-2
+2000001+       → Shard-3
+
+Simple but can create hotspots.
+
+---
+
+## 2. Hash-Based Sharding
+
+shard = userId % 3;
+
+Example:
+
+1 % 3 = 1 → Shard-1
+2 % 3 = 2 → Shard-2
+3 % 3 = 0 → Shard-3
+
+More balanced distribution.
+
+---
+
+## 3. Geo-Based Sharding
+
+India Users → India DB
+US Users    → US DB
+Europe Users → Europe DB
+
+Used by global systems.
+
+---
+
+# Partitioning vs Sharding
+
+| Feature               | Partitioning   | Sharding            |
+| --------------------- | -------------- | ------------------- |
+| Scope                 | Same DB Server | Multiple DB Servers |
+| Scaling Type          | Vertical       | Horizontal          |
+| Complexity            | Low            | High                |
+| Data Location         | One Server     | Many Servers        |
+| Cross Partition Query | Easy           | Difficult           |
+| Performance Gain      | Moderate       | Massive             |
+| Use Case              | Large Tables   | Huge Applications   |
+
+---
+
+# How Do You Scale a Database Horizontally?
+
+Horizontal scaling means:
+
+1 Database Server
+        ↓
+Multiple Database Servers
+
+Instead of upgrading one machine:
+
+8 CPU → 64 CPU
+
+you add more machines.
+
+---
+
+## Step 1: Add Read Replicas
+
+             Primary DB
+                  │
+      ┌───────────┼───────────┐
+      ▼           ▼           ▼
+
+ Replica-1   Replica-2   Replica-3
+
+* Writes → Primary
+* Reads → Replicas
+
+This scales read traffic.
+
+---
+
+## Step 2: Introduce Sharding
+
+Application
+      │
+      ▼
+
+Shard Router
+      │
+ ┌────┼────┐
+ ▼    ▼    ▼
+
+DB1  DB2  DB3
+
+Data distributed across multiple databases.
+
+---
+
+## Step 3: Use Consistent Hashing
+
+Instead of:
+
+userId % N
+
+Use:
+
+Consistent Hash Ring
+
+Benefits:
+
+* Easier shard addition/removal
+* Less data movement
+* Better balancing
+
+Used by large distributed systems.
+
+---
+
+# Real-World Examples
+
+### Netflix
+
+* Sharded databases
+* Cassandra
+* Massive horizontal scaling
+
+### Uber
+
+Rider Data
+Driver Data
+Trip Data
+
+Distributed across many shards.
+
+### Instagram
+
+Initially:
+
+Single PostgreSQL
+
+Later:
+
+Multiple PostgreSQL Shards
+
+to support hundreds of millions of users.
+
+---
+
+# Interview Answer (30 sec)
+
+**Partitioning** splits a table into smaller partitions within the same database server,
+mainly for performance and maintenance. It does not solve single-server scalability limits.
+
+**Sharding** splits data across multiple database servers, where each shard stores a subset of the data.
+It is a form of **horizontal scaling**.
+
+To scale a database horizontally, we typically:
+
+1. Add read replicas for read-heavy workloads.
+2. Introduce sharding to distribute data across servers.
+3. Use strategies like range-based, hash-based, or geo-based sharding, often combined with consistent
+    hashing for better scalability.

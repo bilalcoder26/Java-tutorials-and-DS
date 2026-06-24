@@ -1,4 +1,5 @@
-//*What is the difference between `volatile` and `synchronized`?** Mention the happens-before relationship.
+//*What is the difference between `volatile` and `synchronized`?** Mention the
+happens-before relationship.
 
 Ye Java Memory Model (JMM) ka important interview question hai.
 
@@ -71,19 +72,16 @@ Thread2 writes 6
 Expected:
 
 7
-```
 
 Actual:
 
 6
-```
 
 Lost update ho gaya.
 
 Isliye:
 
 volatile => Visibility only
-```
 
 Atomicity guarantee nahi karta.
 
@@ -96,14 +94,12 @@ Atomicity guarantee nahi karta.
 public synchronized void increment() {
     count++;
 }
-```
 
 Equivalent:
 
 synchronized(this) {
     count++;
 }
-```
 
 Ek time par sirf ek thread lock acquire kar sakta hai.
 
@@ -209,7 +205,6 @@ data = 100
 Output:
 
 100
-```
 
 ---
 
@@ -220,30 +215,24 @@ Thread 1:
 synchronized(lock) {
     count = 10;
 }
-```
 
 Thread 2:
 
-```java
 synchronized(lock) {
     System.out.println(count);
 }
-```
 
 JMM Rule:
 
 Monitor Unlock
       happens-before
 Subsequent Monitor Lock
-```
 
 Meaning:
 
-```text
 Thread1 exits synchronized block
         ↓
 Thread2 enters same synchronized block
-```
 
 Thread2 will see all updates made by Thread1.
 
@@ -281,12 +270,10 @@ subsequent lock
 ### 4. Thread Start Rule
 
 t.start();
-```
 
 Everything before:
 
 start()
-```
 
 is visible to the started thread.
 
@@ -295,13 +282,11 @@ is visible to the started thread.
 ### 5. Thread Join Rule
 
 t.join();
-```
 
 After join returns:
 
 all actions of thread t
 are visible
-```
 
 ---
 
@@ -315,24 +300,18 @@ ensuring that changes made by one thread are visible to another.**
 
 ### Easy Memory Trick
 
-```text
 volatile
    = Visibility + Ordering
 
 synchronized
    = Visibility + Ordering + Atomicity + Locking
-```
 
 So if you only need a shared flag:
 
-```java
 volatile boolean running;
-```
 
 If multiple threads modify shared data:
 
-```java
 synchronized
-```
 
 (or modern alternatives like `AtomicInteger`, locks, etc.).

@@ -109,7 +109,8 @@ interface B { void show(); }
 🧠 Interview Answer (Perfect 2–3 Lines)
 
 Abstraction is the process of hiding implementation details and exposing only essential functionality.
- In Java, it is achieved using abstract classes and interfaces, allowing us to design flexible and maintainable systems.
+ In Java, it is achieved using abstract classes and interfaces, allowing us to design flexible and
+ maintainable systems.
 
  ----------------------------------------------------------------------------------------------------
 

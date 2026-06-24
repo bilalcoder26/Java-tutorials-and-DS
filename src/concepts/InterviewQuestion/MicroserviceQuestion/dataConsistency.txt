@@ -8,29 +8,23 @@ In a Microservices architecture, each service has its **own database**.
 
 Example:
 
-```text
 Order Service      -> Order DB
 Payment Service    -> Payment DB
 Inventory Service  -> Inventory DB
 Shipping Service   -> Shipping DB
-```
 
 Suppose a user places an order:
 
-```text
 1. Create Order
 2. Deduct Inventory
 3. Process Payment
 4. Create Shipment
-```
 
 If Payment fails after Inventory is deducted, how do we rollback Inventory?
 
 In a monolith, we'd use:
 
-```java
 @Transactional
-```
 
 But in microservices, transactions span multiple databases.
 
@@ -40,7 +34,6 @@ But in microservices, transactions span multiple databases.
 
 2PC coordinates transactions across services.
 
-```text
 Coordinator
       |
       +--> Service A
@@ -48,7 +41,6 @@ Coordinator
       +--> Service B
       |
       +--> Service C
-```
 
 ### Problems with 2PC
 
@@ -100,7 +92,6 @@ If something fails:
 
 Order Placement:
 
-```text
 Create Order
       ↓
 Reserve Inventory
@@ -108,14 +99,11 @@ Reserve Inventory
 Process Payment
       ↓
 Create Shipment
-```
 
 If Payment fails:
 
-```text
 Cancel Inventory Reservation
 Cancel Order
-```
 
 Instead of DB rollback, we perform business rollback.
 
@@ -123,7 +111,6 @@ Instead of DB rollback, we perform business rollback.
 
 # Saga Flow
 
-```text
 Create Order
       ↓
 Reserve Inventory
@@ -131,17 +118,14 @@ Reserve Inventory
 Process Payment
       ↓
 Shipment
-```
 
 Failure:
 
-```text
 Payment Failed
       ↓
 Release Inventory
       ↓
 Cancel Order
-```
 
 ---
 
@@ -157,7 +141,6 @@ Services communicate through events.
 
 ### Example
 
-```text
 Order Created Event
         ↓
 Inventory Service
@@ -169,13 +152,11 @@ Payment Service
 Payment Completed Event
         ↓
 Shipping Service
-```
 
 ---
 
 ### Event Flow
 
-```text
 Order Service
       |
       | OrderCreated
@@ -189,7 +170,6 @@ Payment Service
       | PaymentCompleted
       v
 Shipping Service
-```
 
 Each service listens and reacts.
 

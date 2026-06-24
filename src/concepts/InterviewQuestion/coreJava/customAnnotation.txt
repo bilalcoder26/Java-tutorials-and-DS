@@ -1,13 +1,13 @@
 13. **How do you implement a custom Annotation in Java?**
 ## 📝 **How to Implement a Custom Annotation in Java**
 
-Creating custom annotations in Java allows you to add metadata to your code that can be processed at compile-time or runtime. Let me walk you through the complete process.
+Creating custom annotations in Java allows you to add metadata to your code that can be
+processed at compile-time or runtime.
 
 ---
 
 ## 🏗️ **Basic Structure of a Custom Annotation**
 
-```java
 // Syntax: @interface keyword
 // @Target: Where the annotation can be used
 // @Retention: How long the annotation is kept
@@ -21,23 +21,19 @@ public @interface MyCustomAnnotation {
     String value() default "";
     int priority() default 0;
 }
-```
 
 ---
 
 ## 📋 **Step-by-Step Implementation**
 
 ### **Step 1: Import Required Annotations**
-```java
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
-```
 
 ### **Step 2: Choose @Target (Where annotation can be used)**
 
-```java
 @Target({
     ElementType.TYPE,        // Class, interface, enum
     ElementType.FIELD,       // Field declaration
@@ -50,21 +46,17 @@ import java.lang.annotation.Target;
     ElementType.TYPE_PARAMETER, // Type parameter (Java 8+)
     ElementType.TYPE_USE     // Any type usage (Java 8+)
 })
-```
 
 ### **Step 3: Choose @Retention (When annotation is available)**
 
-```java
 @Retention(RetentionPolicy.SOURCE)   // Discarded at compile-time (no .class)
 @Retention(RetentionPolicy.CLASS)    // Stored in .class but not at runtime (default)
 @Retention(RetentionPolicy.RUNTIME)  // Available at runtime via reflection
-```
 
 ---
 
 ## 💡 **Complete Example 1: Simple Validation Annotation**
 
-```java
 import java.lang.annotation.*;
 import java.lang.reflect.*;
 
@@ -251,13 +243,11 @@ public class TimingDemo {
         proxy.validateCard("1234-5678-9012-3456");
     }
 }
-```
 
 ---
 
 ## 🎨 **Example 3: Custom Annotation with Default Values**
 
-```java
 import java.lang.annotation.*;
 
 // Complex annotation with multiple elements
@@ -310,7 +300,6 @@ public class ApiScanner {
         }
     }
 }
-```
 
 ---
 

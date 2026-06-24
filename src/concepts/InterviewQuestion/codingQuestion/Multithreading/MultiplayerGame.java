@@ -11,17 +11,17 @@ public class MultiplayerGame {
             System.out.println("All players are ready . Game is starting now !");
         });
         Runnable playerTask = () -> {
-            String playeName = Thread.currentThread().getName();
-            System.out.println(playeName + " is joining the game...");
+            String playedName = Thread.currentThread().getName();
+            System.out.println(playedName + " is joining the game...");
             try{
                 //simulate prepration time
                 Thread.sleep((long) (Math.random() * 2000));
-                System.out.println(playeName + " is Ready and waiting ... ");
+                System.out.println(playedName + " is Ready and waiting ... ");
                 barrier.await() ;// wait here until all 4 players arrive
             } catch (Exception e) {
                 Thread.currentThread().interrupt();
             }
-            System.out.println(playeName + " started Playing!");
+            System.out.println(playedName + " started Playing!");
 
         };
         //create 4 players

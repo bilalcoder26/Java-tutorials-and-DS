@@ -19,9 +19,7 @@ Internally, it is a combination of:
 @Controller
 @ResponseBody
 
-@RestController
-=
-@Controller + @ResponseBody
+@RestController = @Controller + @ResponseBody
 
 * `@Controller` → Marks the class as a Spring MVC controller.
 * `@ResponseBody` → Tells Spring to write the return value directly to the HTTP response body.
@@ -136,7 +134,6 @@ Request:
   "name": "Bilal",
   "email": "bilal@gmail.com"
 }
-```
 
 ---
 

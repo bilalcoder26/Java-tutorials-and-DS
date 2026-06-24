@@ -1,4 +1,5 @@
-18. **What is the difference between `@Component`, `@Service`, and `@Repository`?** Why use the specialized ones?
+18. **What is the difference between `@Component`, `@Service`, and `@Repository`?**
+Why use the specialized ones?
 ## `@Component`, `@Service`, and `@Repository` - Differences and Specializations
 
 All three are **stereotype annotations** in Spring that make classes eligible for component scanning
