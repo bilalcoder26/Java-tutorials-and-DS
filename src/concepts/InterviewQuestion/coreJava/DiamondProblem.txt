@@ -46,9 +46,9 @@ Since Java doesn't allow multiple class inheritance, this never happened.
 
 ## The Problem Emerges with Default Methods (Java 8+)
 
-Java 8 introduced **default methods** in interfaces, which allow interfaces to provide concrete implementations. Now a class can implement multiple interfaces with default methods, creating the diamond problem:
+Java 8 introduced **default methods** in interfaces, which allow interfaces to provide concrete implementations.
+Now a class can implement multiple interfaces with default methods, creating the diamond problem:
 
-```java
 interface InterfaceA {
     default void display() {
         System.out.println("InterfaceA");
@@ -93,7 +93,6 @@ Java uses three explicit rules to resolve conflicts:
 
 **Concrete method in class > default method in interface**
 
-```java
 interface InterfaceA {
     default void display() { System.out.println("InterfaceA"); }
 }
@@ -106,13 +105,11 @@ class MyClass implements InterfaceA {
         display();  // Prints "MyClass", not "InterfaceA"
     }
 }
-```
 
 ### Rule 2: Most Specific Interface Wins
 
 If no class implementation exists, the most specific (sub)interface wins:
 
-```java
 interface Animal {
     default void speak() { System.out.println("Animal"); }
 }
@@ -129,13 +126,11 @@ class Dog implements Mammal, Animal {
 
 Dog dog = new Dog();
 dog.speak();  // Prints "Mammal" (not "Animal")
-```
 
 ### Rule 3: Explicit Override Required for Direct Conflict
 
 When two unrelated interfaces provide the same default method, the class MUST override:
 
-```java
 interface InterfaceX {
     default void process() { System.out.println("Process X"); }
 }
@@ -154,13 +149,11 @@ class MyClass implements InterfaceX, InterfaceY {
         System.out.println("MyClass own version");
     }
 }
-```
 
 ---
 
 ## Complete Example with All Scenarios
 
-```java
 // Hierarchical interfaces
 interface Vehicle {
     default void start() { System.out.println("Vehicle starting"); }
@@ -208,28 +201,25 @@ public class DiamondDemo {
         tesla.stop();      // "Vehicle stopping" (from Vehicle)
     }
 }
-```
 
 ---
 
 ## How Default Methods Complicate Things
 
 ### 1. **Backward Compatibility Challenge**
-Before Java 8, interfaces were purely abstract. Adding a method broke all implementations. Default methods solved that but introduced complexity:
+Before Java 8, interfaces were purely abstract. Adding a method broke all implementations.
+Default methods solved that but introduced complexity:
 
-```java
 // Java 7 interface (no default methods)
 interface Collection<T> {
     void add(T item);
     // Java 8 adds: default Stream<T> stream() { ... }
     // Now implementors get this method automatically
 }
-```
 
 ### 2. **Runtime Ambiguity**
 The same class hierarchy can produce different results based on compile-time resolution:
 
-```java
 interface A { default String get() { return "A"; } }
 interface B extends A { default String get() { return "B"; } }
 
@@ -243,11 +233,9 @@ c.get();  // "B"
 
 E e = new E();
 e.get();  // "B" (class D's method? No, B is more specific interface)
-```
 
 ### 3. **Multiple Override Paths**
 
-```java
 interface X { default void m() { System.out.println("X"); } }
 interface Y extends X { default void m() { System.out.println("Y"); } }
 interface Z extends X { default void m() { System.out.println("Z"); } }
@@ -263,7 +251,6 @@ class W implements Y, Z {
         Y.super.m();  // Choose Y
     }
 }
-```
 
 ---
 
@@ -271,7 +258,6 @@ class W implements Y, Z {
 
 ### Library Evolution Impact
 
-```java
 // Library version 1.0
 public interface Parser {
     void parse(String input);
@@ -290,11 +276,9 @@ public interface Parser {
 
 // Your class automatically gets andThen() - fine!
 // But if your class also implements another interface with andThen()...
-```
 
 ### The "Modern" Diamond Problem
 
-```java
 interface Comparable<T> {
     default int compareTo(T other) { return 0; }  // Hypothetical
 }
@@ -311,7 +295,6 @@ class Product implements Comparable<Product>, Ordered<Product> {
         return Ordered.super.compareTo(other);
     }
 }
-```
 
 ---
 
@@ -329,7 +312,6 @@ class Product implements Comparable<Product>, Ordered<Product> {
 - Rely on complex resolution rules - be explicit!
 
 ### Defensive Coding:
-```java
 public class SafeImplementation implements InterfaceX, InterfaceY {
     @Override
     public void conflictingMethod() {
@@ -339,7 +321,6 @@ public class SafeImplementation implements InterfaceX, InterfaceY {
         // Don't let the compiler guess!
     }
 }
-```
 
 ---
 
@@ -351,4 +332,7 @@ public class SafeImplementation implements InterfaceX, InterfaceY {
 | **Resolution mechanism** | N/A | 3 rules: class wins, most specific, explicit override |
 | **Complexity** | Simple | Moderate (requires understanding resolution rules) |
 
-**Key Takeaway:** Default methods were a **necessary evil** for API evolution. They solve real problems (adding methods to interfaces without breaking code) but introduce the diamond problem. Java's resolution rules are predictable but require understanding. **When in doubt, override explicitly.**
+**Key Takeaway:** Default methods were a **necessary evil** for API evolution.
+They solve real problems (adding methods to interfaces without breaking code)
+but introduce the diamond problem. Java's resolution rules are predictable but require understanding.
+**When in doubt, override explicitly.**

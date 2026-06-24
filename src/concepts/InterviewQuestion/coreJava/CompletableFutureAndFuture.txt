@@ -22,7 +22,6 @@ Both represent asynchronous computations, but `CompletableFuture` is dramaticall
 
 ## `Future` Limitations (Why It's Insufficient)
 
-```java
 ExecutorService executor = Executors.newSingleThreadExecutor();
 
 // Submit task
@@ -37,14 +36,12 @@ Future<String> future = executor.submit(() -> {
 // 3. Error handling: try-catch around blocking get()
 // 4. Combining: Complex with ExecutorService.invokeAll()
 String result = future.get(); // Blocks! Wastes thread
-```
 
 ---
 
 ## `CompletableFuture` Advantages
 
 ### 1. Manual Completion
-```java
 CompletableFuture<String> future = new CompletableFuture<>();
 
 // Complete from another thread
@@ -58,20 +55,16 @@ future.completeExceptionally(new RuntimeException("Failed"));
 
 // Or compute if not already completed
 future.completeAsync(() -> computeValue(), executor);
-```
 
 ### 2. Chaining (The Big Win)
-```java
 CompletableFuture.supplyAsync(() -> fetchUserData())
     .thenApply(data -> parseUserData(data))
     .thenApply(parsed -> enrichWithProfile(parsed))
     .thenAccept(result -> saveToDatabase(result))
     .thenRun(() -> System.out.println("Complete!"));
-```
 
 ### 3. Combining Multiple Futures
 
-```java
 CompletableFuture<String> future1 = CompletableFuture.supplyAsync(() -> "Hello");
 CompletableFuture<String> future2 = CompletableFuture.supplyAsync(() -> "World");
 
@@ -83,7 +76,6 @@ CompletableFuture<Void> all = CompletableFuture.allOf(future1, future2, future3)
 
 // First one wins
 CompletableFuture<Object> first = CompletableFuture.anyOf(future1, future2, future3);
-```
 
 ---
 
@@ -91,7 +83,6 @@ CompletableFuture<Object> first = CompletableFuture.anyOf(future1, future2, futu
 
 ### Method 1: `exceptionally()` - Recover with default value
 
-```java
 CompletableFuture<Integer> future = CompletableFuture.supplyAsync(() -> {
     if (true) throw new RuntimeException("Network error");
     return 42;
@@ -103,11 +94,9 @@ CompletableFuture<Integer> future = CompletableFuture.supplyAsync(() -> {
 
 // Result: 0 (not exception)
 Integer result = future.join();
-```
 
 ### Method 2: `handle()` - Handle both success and failure
 
-```java
 CompletableFuture<String> future = CompletableFuture.supplyAsync(() -> {
     if (Math.random() > 0.5) throw new RuntimeException("Failed");
     return "Success";
@@ -118,11 +107,9 @@ CompletableFuture<String> future = CompletableFuture.supplyAsync(() -> {
     }
     return "Result: " + result;
 });
-```
 
 ### Method 3: `whenComplete()` - Side-effect (doesn't transform)
 
-```java
 CompletableFuture<Integer> future = CompletableFuture.supplyAsync(() -> 42)
 .whenComplete((result, throwable) -> {
     if (throwable != null) {
@@ -132,13 +119,11 @@ CompletableFuture<Integer> future = CompletableFuture.supplyAsync(() -> 42)
     }
 });
 // Still returns original result or throws original exception
-```
 
 ---
 
 ## Complete Exception Handling Example
 
-```java
 public class CompletableFutureExceptionDemo {
     public static void main(String[] args) {
 
@@ -189,13 +174,12 @@ public class CompletableFutureExceptionDemo {
         return "saved-" + data;
     }
 }
-```
+
 
 ---
 
 ## Exception Propagation Rules
 
-```java
 // Exception in one stage cancels downstream stages
 CompletableFuture.supplyAsync(() -> {
     throw new RuntimeException("Error in stage 1");
@@ -208,9 +192,7 @@ CompletableFuture.supplyAsync(() -> {
 });
 
 // Result: "Recovered"
-```
 
-```java
 // Checked exceptions need wrapping
 CompletableFuture.supplyAsync(() -> {
     try {
@@ -223,7 +205,6 @@ CompletableFuture.supplyAsync(() -> {
     // throwable.getCause() is the IOException
     return "Fallback";
 });
-```
 
 ---
 
@@ -235,29 +216,24 @@ CompletableFuture.supplyAsync(() -> {
 | `thenApplyAsync()` | Default `ForkJoinPool.commonPool()` |
 | `thenApplyAsync(executor)` | Custom executor |
 
-```java
 ExecutorService customExecutor = Executors.newFixedThreadPool(10);
 
 CompletableFuture.supplyAsync(() -> fetchData(), customExecutor)
     .thenApply(data -> transform(data))  // Runs in same thread as supplyAsync
     .thenApplyAsync(enriched -> save(enriched))  // Runs in common pool
     .thenApplyAsync(validated -> notify(validated), customExecutor); // Custom pool
-```
 
 ---
 
 ## Key Patterns
 
 ### Pattern 1: Timeout with fallback
-```java
 CompletableFuture<String> future = CompletableFuture
     .supplyAsync(() -> slowApiCall())
     .completeOnTimeout("Default value", 1, TimeUnit.SECONDS)
     .exceptionally(throwable -> "Timeout fallback");
-```
 
 ### Pattern 2: Retry on failure
-```java
 public <T> CompletableFuture<T> retry(
     Supplier<CompletableFuture<T>> action,
     int maxRetries
@@ -273,7 +249,6 @@ public <T> CompletableFuture<T> retry(
 ```
 
 ### Pattern 3: Log specific stage failures
-```java
 CompletableFuture<String> future = fetchData()
     .thenApply(this::transform)
     .whenComplete((r, t) -> {
@@ -283,7 +258,6 @@ CompletableFuture<String> future = fetchData()
     .whenComplete((r, t) -> {
         if (t != null) log.error("Validation failed", t);
     });
-```
 
 ---
 
@@ -322,7 +296,6 @@ CompletableFuture<String> future = fetchData()
 
 **`CompletableFuture`** = Promise you can complete + rich functional composition
 
-```java
 // Future: One-way street
 Future<String> f = executor.submit(() -> "Hello");
 String result = f.get();  // Block and pray
@@ -333,7 +306,6 @@ CompletableFuture.supplyAsync(() -> "Hello")
     .thenCombine(CompletableFuture.supplyAsync(() -> "World"), (h, w) -> h + " " + w)
     .exceptionally(t -> "ERROR: " + t.getMessage())
     .thenAccept(System.out::println);
-```
 
 **Exception handling hierarchy:**
 - `exceptionally()` → recover with default value

@@ -1,0 +1,245 @@
+49. **Explain Database Isolation Levels.** Which one is the default for MySQL/PostgreSQL?
+# Explain Database Isolation Levels
+
+**Isolation** is one of the ACID properties that determines how transactions interact with each other
+when running concurrently.
+
+Isolation levels control issues like:
+
+* Dirty Reads
+* Non-Repeatable Reads
+* Phantom Reads
+
+---
+
+# Common Concurrency Problems
+
+## 1. Dirty Read
+
+Transaction A updates data but doesn't commit.
+
+UPDATE account
+SET balance = 5000
+WHERE id = 1;
+
+Transaction B reads the updated value:
+
+SELECT balance FROM account WHERE id = 1;
+
+Before A commits, A rolls back.
+
+Now B has read invalid data.
+
+❌ Dirty Read
+
+---
+
+## 2. Non-Repeatable Read
+
+Transaction A reads:
+
+SELECT balance FROM account WHERE id = 1;
+
+Result:
+
+1000
+
+Transaction B updates and commits:
+
+UPDATE account
+SET balance = 2000
+WHERE id = 1;
+COMMIT;
+
+Transaction A reads again:
+
+SELECT balance FROM account WHERE id = 1;
+
+Result:
+
+2000
+
+Same query, different result.
+
+❌ Non-Repeatable Read
+
+---
+
+## 3. Phantom Read
+
+Transaction A:
+
+SELECT *
+FROM employees
+WHERE salary > 50000;
+
+Returns:
+
+10 rows
+
+Transaction B inserts:
+
+INSERT INTO employees(...)
+
+and commits.
+
+Transaction A executes same query:
+
+SELECT *
+FROM employees
+WHERE salary > 50000;
+
+Now:
+
+11 rows
+
+A new row "appears".
+
+❌ Phantom Read
+
+---
+
+# Isolation Levels
+
+## 1. READ UNCOMMITTED
+
+Lowest isolation.
+
+Allows:
+
+✅ Dirty Reads
+
+✅ Non-Repeatable Reads
+
+✅ Phantom Reads
+
+Fastest
+Least Safe
+
+Rarely used.
+
+---
+
+## 2. READ COMMITTED
+
+Only committed data can be read.
+
+Prevents:
+
+❌ Dirty Reads
+
+Allows:
+
+✅ Non-Repeatable Reads
+
+✅ Phantom Reads
+
+Example:
+
+SELECT ...
+
+will never see uncommitted changes.
+
+---
+
+## 3. REPEATABLE READ
+
+Ensures same row returns same data throughout transaction.
+
+Prevents:
+
+❌ Dirty Reads
+
+❌ Non-Repeatable Reads
+
+Allows:
+
+✅ Phantom Reads (according to SQL standard)
+
+---
+
+## 4. SERIALIZABLE
+
+Highest isolation level.
+
+Transactions behave as if executed one after another.
+
+Prevents:
+
+❌ Dirty Reads
+
+❌ Non-Repeatable Reads
+
+❌ Phantom Reads
+
+Most Safe
+Slowest
+
+---
+
+# Summary Table
+
+| Isolation Level  | Dirty Read  | Non-Repeatable Read | Phantom Read |
+| ---------------- | ----------- | ------------------- | ------------ |
+| Read Uncommitted | ✅ Possible  | ✅ Possible          | ✅ Possible   |
+| Read Committed   | ❌ Prevented | ✅ Possible          | ✅ Possible   |
+| Repeatable Read  | ❌ Prevented | ❌ Prevented         | ✅ Possible*  |
+| Serializable     | ❌ Prevented | ❌ Prevented         | ❌ Prevented  |
+
+---
+
+# Default Isolation Level
+
+## MySQL (InnoDB)
+
+Default:
+
+REPEATABLE READ
+
+MySQL's InnoDB uses **MVCC (Multi-Version Concurrency Control)** and **Next-Key Locks**,
+which also prevent many phantom read scenarios in practice.
+
+---
+
+## PostgreSQL
+
+Default:
+
+READ COMMITTED
+
+Each query sees only committed data as of the start of that query.
+
+---
+
+# Spring Boot Example
+
+@Transactional(
+    isolation = Isolation.READ_COMMITTED
+)
+public void transferMoney() {
+    ...
+}
+
+Other options:
+
+Isolation.READ_UNCOMMITTED
+Isolation.READ_COMMITTED
+Isolation.REPEATABLE_READ
+Isolation.SERIALIZABLE
+
+---
+
+# Interview Answer (30 sec)
+
+Database isolation levels define how concurrent transactions interact and what data changes are
+visible to each other.
+
+There are four levels:
+
+1. **Read Uncommitted** – allows dirty reads.
+2. **Read Committed** – prevents dirty reads.
+3. **Repeatable Read** – prevents dirty and non-repeatable reads.
+4. **Serializable** – prevents dirty reads, non-repeatable reads, and phantom reads.
+
+**MySQL (InnoDB) defaults to REPEATABLE READ**, while **PostgreSQL defaults to READ COMMITTED**.
+Higher isolation provides better consistency but reduces concurrency and performance.

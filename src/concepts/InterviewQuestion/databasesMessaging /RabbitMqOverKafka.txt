@@ -1,0 +1,217 @@
+48. **When would you use RabbitMQ over Kafka?** (Complex routing vs. Log-based streaming).
+# When would you use RabbitMQ over Kafka?
+
+This is a very common system design interview question.
+
+## Short Answer
+
+* **RabbitMQ** → Use when you need **complex routing, request-response, task queues, and guaranteed delivery
+to consumers**.
+
+* **Kafka** → Use when you need **high-throughput event streaming, event sourcing, analytics, and data pipelines**.
+
+---
+
+# RabbitMQ vs Kafka
+
+| Feature         | RabbitMQ        | Kafka                                |
+| --------------- | --------------- | ------------------------------------ |
+| Architecture    | Message Broker  | Distributed Event Streaming Platform |
+| Throughput      | Medium          | Very High                            |
+| Message Storage | Temporary       | Long-term Log Storage                |
+| Routing         | Excellent       | Basic                                |
+| Replay Messages | Difficult       | Easy                                 |
+| Consumer Model  | Push            | Pull                                 |
+| Ordering        | Queue-based     | Partition-based                      |
+| Best For        | Task Processing | Event Streaming                      |
+
+---
+
+# When to Choose RabbitMQ
+
+## 1. Complex Routing Requirements
+
+RabbitMQ Exchanges support:
+
+* Direct Exchange
+* Topic Exchange
+* Fanout Exchange
+* Headers Exchange
+
+Example:
+
+Order Created
+        |
+      Exchange
+     /    |    \
+Inventory Billing Notification
+
+One message can be routed differently based on rules.
+
+Kafka does not provide this level of routing flexibility.
+
+---
+
+## 2. Task Queues / Background Jobs
+
+Example:
+
+User Uploads Image
+      ↓
+RabbitMQ Queue
+      ↓
+Image Processor Service
+
+If worker crashes:
+
+Message remains in queue
+
+and another worker processes it.
+
+Perfect for:
+
+* Email sending
+* Image processing
+* PDF generation
+* Background jobs
+
+---
+
+## 3. Request-Reply Pattern
+
+Example:
+
+Frontend
+   ↓
+RabbitMQ
+   ↓
+Payment Service
+   ↓
+Response Queue
+   ↓
+Frontend
+
+RabbitMQ handles this naturally.
+
+Kafka is not designed primarily for request-response communication.
+
+---
+
+## 4. Low Latency Business Workflows
+
+Example:
+
+Order Service
+    ↓
+Inventory Service
+    ↓
+Shipping Service
+
+RabbitMQ is often easier for traditional enterprise workflows.
+
+---
+
+# When to Choose Kafka
+
+## 1. Event Streaming
+
+Example:
+
+Order Created
+Order Paid
+Order Shipped
+Order Delivered
+
+Store every event forever.
+
+Consumers can replay history anytime.
+
+---
+
+## 2. Event Sourcing
+
+Instead of storing current state:
+
+Balance = ₹1000
+
+Store all events:
+
+Deposit ₹2000
+Withdraw ₹500
+Withdraw ₹500
+```
+
+Current balance can be rebuilt anytime.
+
+Kafka is ideal here.
+
+---
+
+## 3. Analytics Pipelines
+
+Website Events
+      ↓
+Kafka
+      ↓
+Spark/Flink
+      ↓
+Data Warehouse
+
+Millions of events per second.
+
+RabbitMQ would struggle at this scale.
+
+---
+
+## 4. Multiple Independent Consumers
+
+Order Created Event
+
+Consumed by:
+
+Inventory Service
+Billing Service
+Recommendation Service
+Analytics Service
+Fraud Detection Service
+
+Each consumer maintains its own offset.
+
+No impact on others.
+
+---
+
+# Real-World Examples
+
+### RabbitMQ
+
+* Payment processing
+* Email notifications
+* Background job queues
+* Order workflow orchestration
+* Request-response systems
+
+### Kafka
+
+* Netflix activity streams
+* Uber trip events
+* Banking transaction streams
+* Real-time analytics
+* Event sourcing architectures
+
+---
+
+# Interview Answer (30 sec)
+
+**Use RabbitMQ when you need intelligent message routing, task queues, request-response communication,
+and immediate message processing. It acts as a traditional message broker.**
+
+**Use Kafka when you need high-throughput event streaming, event replay, event sourcing, log aggregation,
+and real-time analytics. Kafka stores events in an immutable distributed log and allows multiple consumers
+to process the same data independently.**
+
+A simple rule:
+
+👉 **RabbitMQ = Message Queue + Routing**
+
+👉 **Kafka = Distributed Event Log + Streaming**

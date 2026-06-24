@@ -1,0 +1,12 @@
+19--> What is a priorityQueue?
+**Answer:**
+> "`PriorityQueue` is a queue implementation where elements are processed
+based on **priority** (natural order or custom comparator) rather than FIFO order.
+The smallest or highest priority element is always at the front."
+
+**Key features:**
+> - Does **not** follow FIFO order
+> - Elements are ordered by priority (natural order by default)
+> - The head of the queue is the smallest (or highest priority) element
+> - Does not allow null elements
+> - Not thread-safe

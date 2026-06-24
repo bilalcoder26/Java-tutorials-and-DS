@@ -1,7 +1,8 @@
 // API Gateway vs. Load Balancer. What are the specific roles of each?
 # API Gateway vs Load Balancer
 
-Ye dono incoming requests ko handle karte hain, isliye log aksar confuse ho jate hain. Lekin dono ka purpose alag hai.
+Ye dono incoming requests ko handle karte hain, isliye log aksar confuse ho jate hain.
+Lekin dono ka purpose alag hai.
 
 ## Simple Analogy
 
@@ -14,7 +15,6 @@ Receptionist ka kaam:
 * Customer ko receive karna
 * Available employee ke paas bhejna
 
-```text
 Customer
     |
 Receptionist
@@ -36,7 +36,6 @@ Front Desk Manager:
 * Request transform karta hai
 * Phir correct department me bhejta hai
 
-```text
 Customer
     |
 Front Desk Manager
@@ -47,7 +46,6 @@ Logging
 Routing
     |
 Department
-```
 
 ---
 
@@ -59,14 +57,12 @@ Traffic ko multiple instances me distribute karna.
 
 Example:
 
-```text
            Load Balancer
                  |
       -----------------------
       |          |          |
       v          v          v
  App-1      App-2      App-3
-```
 
 Incoming requests evenly distribute hoti hain.
 
@@ -76,25 +72,19 @@ Incoming requests evenly distribute hoti hain.
 
 Suppose:
 
-```text
 10000 Requests
-```
 
 Agar sirf ek server ho:
 
-```text
 Server-1
-```
 
 To crash ho sakta hai.
 
 Load Balancer requests ko distribute karta hai:
 
-```text
 Server-1 → 3000
 Server-2 → 3500
 Server-3 → 3500
-```
 
 ---
 
@@ -102,22 +92,18 @@ Server-3 → 3500
 
 ### Round Robin
 
-```text
 Req1 -> Server1
 Req2 -> Server2
 Req3 -> Server3
 Req4 -> Server1
-```
 
 ---
 
 ### Least Connections
 
-```text
 Request goes to
 server having
 minimum active connections
-```
 
 ---
 
@@ -125,10 +111,8 @@ minimum active connections
 
 Powerful server ko zyada traffic.
 
-```text
 Server1 Weight = 5
 Server2 Weight = 2
-```
 
 ---
 
@@ -136,19 +120,15 @@ Server2 Weight = 2
 
 Agar server down ho:
 
-```text
 App-2 Down
-```
 
 Load balancer automatically traffic stop kar dega.
 
-```text
       LB
        |
    ----------
    |        |
  App1     App3
-```
 
 ---
 
@@ -169,7 +149,6 @@ Microservices ke liye single entry point provide karna.
 
 Without Gateway:
 
-```text
 Client
   |
   +--> User Service
@@ -179,7 +158,6 @@ Client
   +--> Payment Service
   |
   +--> Inventory Service
-```
 
 Client ko sab service URLs pata honi chahiye.
 
@@ -187,7 +165,6 @@ Client ko sab service URLs pata honi chahiye.
 
 ## With Gateway
 
-```text
 Client
    |
 API Gateway
@@ -205,7 +182,6 @@ Client sirf gateway ko call karta hai.
 
 ### 1. Routing
 
-```text
 /api/users
       ↓
 User Service
@@ -213,16 +189,13 @@ User Service
 /api/orders
       ↓
 Order Service
-```
 
 ---
 
 ### 2. Authentication
 
-```text
 JWT Validation
 OAuth Validation
-```
 
 Har service ko auth check nahi karna padta.
 
@@ -230,9 +203,7 @@ Har service ko auth check nahi karna padta.
 
 ### 3. Rate Limiting
 
-```text
 100 requests/minute
-```
 
 Excess requests block.
 
@@ -240,10 +211,8 @@ Excess requests block.
 
 ### 4. Logging
 
-```text
 Incoming Requests
 Outgoing Responses
-```
 
 ---
 
@@ -253,19 +222,15 @@ Example:
 
 Gateway:
 
-```json
 {
   "userId": 1
 }
-```
 
 Backend expects:
 
-```json
 {
   "customerId": 1
 }
-```
 
 Gateway transform kar sakta hai.
 
@@ -275,13 +240,11 @@ Gateway transform kar sakta hai.
 
 HTTPS handle karta hai.
 
-```text
 HTTPS
    |
 Gateway
    |
 HTTP
-```
 
 ---
 
@@ -291,17 +254,13 @@ Ek request me multiple services ko call kar sakta hai.
 
 Example:
 
-```text
 Dashboard API
-```
 
 Internally:
 
-```text
 User Service
 Order Service
 Payment Service
-```
 
 Sabka response combine karke return.
 
@@ -319,7 +278,6 @@ Sabka response combine karke return.
 
 # Typical Microservices Architecture
 
-```text
                  Internet
                      |
                      v
@@ -354,7 +312,6 @@ Load Balancer instances me traffic distribute karta hai.
 
 # Example Request Flow
 
-```text
 Client
   |
   v
@@ -372,7 +329,6 @@ Order Service Load Balancer
   +--> Order Instance 2
   |
   +--> Order Instance 3
-```
 
 ---
 
@@ -396,13 +352,14 @@ Order Service Load Balancer
 
 # Spring Boot Interview Answer
 
-**Load Balancer** distributes requests across multiple instances of the same service to improve availability, scalability, and fault tolerance.
+**Load Balancer** distributes requests across multiple instances of the same service to improve availability,
+scalability, and fault tolerance.
 
-**API Gateway** acts as the single entry point for clients and handles cross-cutting concerns such as routing, authentication, authorization, rate limiting, logging, SSL termination, and request aggregation.
+**API Gateway** acts as the single entry point for clients and handles cross-cutting concerns such as routing,
+authentication, authorization, rate limiting, logging, SSL termination, and request aggregation.
 
 A common architecture is:
 
-```text
 Client
    ↓
 API Gateway
@@ -410,7 +367,6 @@ API Gateway
 Load Balancer
    ↓
 Service Instances
-```
 
 So:
 

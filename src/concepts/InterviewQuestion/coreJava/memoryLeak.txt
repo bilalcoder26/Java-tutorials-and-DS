@@ -25,7 +25,6 @@
  - **Baseline dump** (optional) – capture during normal operation for comparison.
 
  ### Methods:
- ```bash
  # Using jmap (JDK 8+)
  jmap -dump:live,format=b,file=heap-leak.hprof <PID>
 

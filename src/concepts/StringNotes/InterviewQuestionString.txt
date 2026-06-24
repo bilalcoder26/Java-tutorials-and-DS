@@ -15,14 +15,14 @@ HashCode Caching – Hash code is computed once and cached, improving HashMap pe
 
 Q2: What is the difference between StringBuilder and StringBuffer?
 Expected answer:
-StringBuilder is not synchronized (not thread-safe) but faster. StringBuffer is synchronized (thread-safe) but slower.
+StringBuilder is not synchronized (not thread-safe) but faster. StringBuffer is synchronized (thread-safe)
+but slower.
 Use StringBuilder in single-threaded scenarios; use StringBuffer when multiple threads modify the same string.
 
 ----------------------------------------------------------------------------------------------------
 
 
 Q3: Will this code create new String objects? How many?
-java
 String s = "Java";
 for (int i = 0; i < 100; i++) {
     s = s + "!";
@@ -34,7 +34,6 @@ Should use StringBuilder.
 
 
 Q4: What will this output?
-java
 String s1 = "Hello";
 String s2 = "Hello";
 String s3 = new String("Hello");
@@ -46,7 +45,6 @@ System.out.println(s1.equals(s3)); // true   (same content)
 ----------------------------------------------------------------------------------------------------
 
 Q5: How do you convert StringBuilder to String and vice versa?
-java
 // StringBuilder to String
 StringBuilder sb = new StringBuilder("Hello");
 String str = sb.toString();
@@ -66,7 +64,6 @@ Answer: 16 characters. When exceeded, capacity increases to (old capacity * 2) +
 Q7: Can you make StringBuilder thread-safe?
 Answer: Yes, by using external synchronization:
 
-java
 StringBuilder sb = new StringBuilder();
 synchronized(sb) {
     sb.append("thread-safe operation");
@@ -77,7 +74,6 @@ But it's better to simply use StringBuffer for multi-threaded scenarios.
 
 
 Q8: Predict the output:
-java
 String s = "Java";
 StringBuilder sb = new StringBuilder("Java");
 System.out.println(s.equals(sb)); //false  (String equals() checks type – StringBuilder not a String)

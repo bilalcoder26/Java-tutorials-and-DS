@@ -1,0 +1,267 @@
+34. **How do you implement Service Discovery?** Explain the role of Eureka or Consul.
+# How do you implement Service Discovery?
+
+In a Microservices Architecture, services are deployed dynamically and their IP addresses can change frequently.
+
+For example:
+
+User Service     → 10.0.0.5
+Order Service    → 10.0.0.8
+Payment Service  → 10.0.0.12
+
+If a service restarts:
+
+Payment Service → 10.0.0.25
+
+Hardcoding IPs becomes impossible.
+
+This problem is solved using **Service Discovery**.
+
+---
+
+# What is Service Discovery?
+
+Service Discovery is a mechanism where services:
+
+1. Register themselves when they start.
+2. Discover other services dynamically.
+3. Deregister when they shut down.
+
+Instead of:
+
+Order Service
+     ↓
+http://10.0.0.12:8080
+
+Use:
+
+Order Service
+     ↓
+PAYMENT-SERVICE
+
+The Service Discovery server resolves the actual instance.
+
+---
+
+# Service Discovery Architecture
+
+               +----------------+
+               | Eureka/Consul  |
+               | Service Registry|
+               +-------+--------+
+                       |
+      -------------------------------
+      |              |             |
+      ▼              ▼             ▼
+
+ USER-SVC      ORDER-SVC    PAYMENT-SVC
+
+Each service registers itself in the registry.
+
+---
+
+# How Eureka Works
+
+### Step 1: Service Registers
+
+When Payment Service starts:
+
+PAYMENT-SERVICE
+IP: 10.0.0.12
+Port: 8080
+
+It registers with Eureka.
+
+---
+
+### Step 2: Eureka Stores Metadata
+
+PAYMENT-SERVICE
+
+Instance-1
+10.0.0.12:8080
+
+Instance-2
+10.0.0.13:8080
+
+---
+
+### Step 3: Client Discovers Service
+
+Order Service asks Eureka:
+
+Where is PAYMENT-SERVICE?
+
+Eureka responds:
+
+10.0.0.12:8080
+10.0.0.13:8080
+
+Order Service can then call the service.
+
+---
+
+# Eureka Example (Spring Cloud)
+
+## Eureka Server
+
+@SpringBootApplication
+@EnableEurekaServer
+public class EurekaServerApplication {
+}
+
+Dependency:
+
+<dependency>
+    <groupId>org.springframework.cloud</groupId>
+    <artifactId>spring-cloud-starter-netflix-eureka-server</artifactId>
+</dependency>
+
+---
+
+## Eureka Client
+
+spring:
+  application:
+    name: PAYMENT-SERVICE
+
+eureka:
+  client:
+    service-url:
+      defaultZone: http://localhost:8761/eureka
+
+Dependency:
+
+<dependency>
+    <groupId>org.springframework.cloud</groupId>
+    <artifactId>spring-cloud-starter-netflix-eureka-client</artifactId>
+</dependency>
+
+Service automatically registers with Eureka.
+
+---
+
+# Client-Side Discovery
+
+Most common with Eureka.
+
+Order Service
+      ↓
+Query Eureka
+      ↓
+Get Payment Instance
+      ↓
+Call Payment Service
+
+Client decides where to send request.
+
+Example:
+
+@FeignClient(name = "PAYMENT-SERVICE")
+public interface PaymentClient {
+
+    @GetMapping("/pay")
+    String pay();
+}
+
+Feign + Eureka automatically resolve service location.
+
+---
+
+# Server-Side Discovery
+
+Used with:
+
+* Kubernetes
+* AWS Load Balancer
+* NGINX
+
+Client
+   ↓
+Load Balancer
+   ↓
+Service Registry
+   ↓
+Target Service
+
+Client doesn't know service instances.
+
+---
+
+# What is Consul?
+
+Consul is a modern Service Discovery and Service Mesh solution.
+
+Features:
+
+### Service Discovery
+
+PAYMENT-SERVICE
+ORDER-SERVICE
+USER-SERVICE
+
+registered automatically.
+
+---
+
+### Health Checks
+
+Consul continuously checks:
+
+/health
+
+If a service fails:
+
+Status = DOWN
+
+Consul removes it from discovery.
+
+---
+
+### Distributed Key-Value Store
+
+Store configurations:
+
+db.url
+api.key
+feature.flags
+
+---
+
+### Service Mesh Support
+
+Supports:
+
+* mTLS
+* Traffic Routing
+* Observability
+
+without changing application code.
+
+---
+
+# Eureka vs Consul
+
+| Feature           | Eureka   | Consul    |
+| ----------------- | -------- | --------- |
+| Created By        | Netflix  | HashiCorp |
+| Service Discovery | ✅        | ✅         |
+| Health Checks     | Basic    | Advanced  |
+| KV Store          | ❌        | ✅         |
+| DNS Support       | ❌        | ✅         |
+| Service Mesh      | ❌        | ✅         |
+| Cloud Native      | Moderate | Excellent |
+
+---
+
+# Real Interview Answer (30 sec)
+
+**Service Discovery** allows microservices to find each other dynamically without hardcoding IP addresses.
+Services register themselves with a registry such as **Eureka** or **Consul**, and clients query the registry
+to discover available instances.
+
+**Eureka** is Netflix's service registry commonly used with Spring Cloud. Services register and clients
+use service names instead of IP addresses.
+
+**Consul** provides service discovery, health checks, DNS-based discovery, a distributed key-value store,
+and service mesh capabilities, making it a more feature-rich and cloud-native solution.

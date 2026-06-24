@@ -78,12 +78,10 @@ public class UserController {
 Request:
 
 GET /user
-```
 
 Response:
 
 Bilal
-```
 
 ---
 
@@ -101,7 +99,6 @@ public class UserService {
         this.userRepository = userRepository;
     }
 }
-```
 
 Spring injects the dependency through the constructor.
 
@@ -118,7 +115,6 @@ public class UserService {
         this.userRepository = userRepository;
     }
 }
-```
 
 ### Advantages
 
@@ -132,7 +128,6 @@ public class UserService {
 
 ## 2. Setter Injection
 
-```java
 @Service
 public class UserService {
 
@@ -143,7 +138,6 @@ public class UserService {
         this.userRepository = userRepository;
     }
 }
-```
 
 Use when a dependency is optional or can change later.
 
@@ -203,7 +197,6 @@ public interface PaymentService {
 public class CreditCardPaymentService
         implements PaymentService {
 }
-```
 
 @Service
 public class UpiPaymentService

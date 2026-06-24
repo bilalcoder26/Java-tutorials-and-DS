@@ -19,8 +19,7 @@ s consist of only digits and English letters.
  */
 
 public class LongestPalindromicSubString_5 {
-    static
-    String longestPalindrome(String str){
+    static String longestPalindrome(String str){
         if(str == null || str.isEmpty()) return "";
         int start =0;
         int end =0;
